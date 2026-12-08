@@ -187,6 +187,80 @@ SUN_OK = {"day-sky", "sunset-warm", "day", "warm", "sunset"}  # con `sun` solo c
 # huella de cada pieza móvil en el plano XZ a escala 1: (medio largo, medio ancho, alto)
 STORY_FOOT = {"car": (0.85, 0.43, 1.0), "train": (1.6, 0.5, 1.4), "plane": (1.7, 1.7, 0.9)}
 PERSON_R, PERSON_H, CLEAR = 0.32, 1.95, 0.25  # radio y alto del muñeco cápsula, holgura mínima
+MODELS_DIR = os.path.join(ROOT, "public", "models")
+MODELS_FUENTES = os.path.join(MODELS_DIR, "_fuentes.txt")  # archivo | autor | licencia | URL (fuera de git)
+
+
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
+
+
+def story_model_foot(o):
+    """08/12: huella (medio largo, medio ancho, alto) de un `model` .glb a escala 1. El lado largo va en x (StoryModel.tsx
+    lo gira así). Orden: `foot` [largo, ancho, alto] → `length` (ancho ≈ 0,35 del largo) → la del `fallback` → por `height`."""
+    f = o.get("foot")
+    if isinstance(f, list) and len(f) == 3 and all(_num(v) for v in f):
+        return f[0] / 2, f[1] / 2, f[2]
+    L = o.get("length")
+    if _num(L):
+        h = o.get("height")
+        return L / 2, L * 0.175, h if _num(h) else L * 0.4
+    fb = o.get("fallback", "block")
+    if fb in STORY_FOOT:
+        return STORY_FOOT[fb]
+    if fb == "block":
+        w, h, d = o.get("size") or [2, 0.6, 1]
+        return w / 2, d / 2, h
+    h = o.get("height") if _num(o.get("height")) else 1.6
+    return max(0.3, h * 0.3), max(0.3, h * 0.3), h
+
+
+def _static_gap(p, c, hl, hw, rot):
+    """distancias (a lo largo, de lado) del punto p al rectángulo de una pieza quieta en c, girada `rot` grados en y
+    (mismo giro que three.js)"""
+    r = math.radians(rot or 0)
+    dx, dz = p[0] - c[0], p[2] - c[2]
+    lx = dx * math.cos(r) - dz * math.sin(r)
+    lz = dx * math.sin(r) + dz * math.cos(r)
+    return max(0.0, abs(lx) - hl), max(0.0, abs(lz) - hw)
+
+
+def model_fuentes():
+    """{archivo: (autor, licencia, url)} de public/models/_fuentes.txt"""
+    out = {}
+    if not os.path.exists(MODELS_FUENTES):
+        return out
+    for l in open(MODELS_FUENTES, encoding="utf-8"):
+        l = l.strip()
+        if not l or l.startswith("#"):
+            continue
+        p = [x.strip() for x in l.split("|")]
+        if len(p) >= 3 and p[0]:
+            out[p[0]] = (p[1], p[2], p[3] if len(p) > 3 else "")
+    return out
+
+
+def check_model_src(src, vdir):
+    """08/12: licencia y crédito de un .glb que existe. Devuelve (avisos, errores)."""
+    avisos, errs = [], []
+    name = src.split("/", 1)[1]
+    info = model_fuentes().get(name)
+    if not info:
+        avisos.append(f"{src} no está en public/models/_fuentes.txt: apunta archivo | autor | licencia | URL antes de publicar")
+        return avisos, errs
+    autor, lic, _url = info
+    L = re.sub(r"[\s_]+", "-", lic.strip().upper())
+    if L in ("CC0", "CC0-1.0", "PUBLIC-DOMAIN", "DOMINIO-PUBLICO"):
+        return avisos, errs
+    if not L.startswith("CC-BY") or re.search(r"-(NC|ND)\b", L):
+        errs.append(f"{src}: licencia «{lic}» no permitida (solo CC0 o CC-BY, sin NC ni ND): quita el modelo o cámbialo")
+        return avisos, errs
+    post = os.path.join(vdir, "post.md") if vdir else None
+    if not post or not os.path.exists(post):
+        avisos.append(f"{src} es {lic}: el post.md tiene que llevar el crédito «Modelo 3D: {autor} ({lic})»")
+    elif autor and autor.lower() not in open(post, encoding="utf-8").read().lower():
+        avisos.append(f"{src} es {lic} y el post.md no nombra a «{autor}»: añade «Modelo 3D: {autor} ({lic})»")
+    return avisos, errs
 
 
 def _path(o):
@@ -230,10 +304,12 @@ def story_collisions(e):
     people = [(j, o) for j, o in enumerate(objs) if o.get("type") == "person"]
     for j, o in enumerate(objs):
         t = o.get("type")
-        if t not in STORY_FOOT and not (t == "block" and o.get("move")):
+        if t not in STORY_FOOT and t != "model" and not (t == "block" and o.get("move")):
             continue
         sc = o.get("scale", 1)
-        if t == "block":
+        if t == "model":
+            hl, hw, hh = (v * sc for v in story_model_foot(o))
+        elif t == "block":
             w, h, d = (o.get("size") or [2, 0.6, 1])
             hl, hw, hh = w / 2 * sc, d / 2 * sc, h * sc
         else:
@@ -249,7 +325,10 @@ def story_collisions(e):
                     continue  # a distinta altura (un avión que pasa por encima)
                 hitd = None
                 for a, b in segs:
-                    along, lat = _swept(pp, a, b, hl, hw)
+                    if t == "model" and len(pts) == 1:  # modelo quieto: su rectángulo girado, no un círculo
+                        along, lat = _static_gap(pp, a, hl, hw, o.get("rot", 0))
+                    else:
+                        along, lat = _swept(pp, a, b, hl, hw)
                     if along < r and lat < r:
                         hitd = round(max(along, lat) - PERSON_R * ps, 2)  # hueco borde a borde (negativo = se atraviesan)
                         break
@@ -509,6 +588,7 @@ def main3d(g):
 def check_layout(g, vdir=None):
     """Stop before rendering if a doll would go through the furniture (bed in `bedroom`)."""
     errs = []
+    models_seen = set()
     # gym-weights / gym-kitchen / gym-lab have blurred foreground props in the bottom corners (02/12/2026)
     layered = {"gym-weights", "gym-kitchen", "gym-lab"} | set(GTA_ENVS)
     # in gym channels gym / kitchen / lab are drawn as the layered versions unless "classic": true
@@ -688,6 +768,18 @@ def check_layout(g, vdir=None):
                         errs.append(f"escena {i}: model (objeto {j}) necesita \"src\": \"models/<nombre>.glb\" (archivo en public/models/)")
                     elif not os.path.exists(os.path.join(ROOT, "public", *src.split("/"))):
                         print(f"  aviso: escena {i}: {src} no existe; se dibuja el respaldo \"{o.get('fallback', 'block')}\"")
+                    elif src not in models_seen:
+                        models_seen.add(src)
+                        avisos, merrs = check_model_src(src, vdir)
+                        for a_ in avisos:
+                            print(f"  aviso: escena {i}: {a_}")
+                        errs.extend(f"escena {i}: {m_}" for m_ in merrs)
+                    for fld in ("length", "height"):
+                        if o.get(fld) is not None and not _num(o.get(fld)):
+                            errs.append(f"escena {i}: model (objeto {j}) \"{fld}\" tiene que ser un número > 0")
+                    ft = o.get("foot")
+                    if ft is not None and not (isinstance(ft, list) and len(ft) == 3 and all(_num(v) for v in ft)):
+                        errs.append(f"escena {i}: model (objeto {j}) \"foot\" tiene que ser [largo, ancho, alto] en unidades > 0")
                     if o.get("fallback", "block") not in STORY_FALLBACK:
                         errs.append(f"escena {i}: model \"fallback\" \"{o.get('fallback')}\" no existe (usa {', '.join(sorted(STORY_FALLBACK))})")
                 if o.get("texture") is not None and o.get("texture") not in STORY_TEXTURES:

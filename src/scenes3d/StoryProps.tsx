@@ -5,7 +5,7 @@ import {clamp, cueFrame, useColors, useScene} from '../core';
 import {CamP, project, Stage, Txt, V3} from '../three3d';
 import {Show} from '../types';
 import {storyTex} from './storyTextures';
-import {ModelGlb} from './StoryModel';
+import {ModelGlb, useGlbReady} from './StoryModel';
 import {StorySet} from './StorySets';
 import {ESCENARIO_ATMOS, ESCENARIO_SURFACE, planoCam} from './storyV2';
 
@@ -706,7 +706,7 @@ const Obj: React.FC<{o: O; x: Ctx; lift?: number}> = ({o, x, lift = 0}) => {
 		: t === 'car' ? <Car o={o} x={x} dist={dist} />
 		: t === 'train' ? <Train o={o} x={x} dist={dist} />
 		: t === 'plane' ? <Plane o={o} x={x} />
-		: t === 'model' ? <ModelGlb src={o.src as string} height={(o.height as number) ?? 1.6} fallback={<Obj o={{...o, type: (o.fallback as string) ?? 'block', move: undefined, pos: [0, 0, 0], rot: 0, rots: undefined, tilt: 0, tilts: undefined, scale: 1, at: undefined, out: undefined}} x={x} />} />
+		: t === 'model' ? <ModelGlb src={o.src as string} height={(o.height as number) ?? 1.6} length={o.length as number | undefined} fallback={<Obj o={{...o, type: (o.fallback as string) ?? 'block', move: undefined, pos: [0, 0, 0], rot: 0, rots: undefined, tilt: 0, tilts: undefined, scale: 1, at: undefined, out: undefined}} x={x} />} />
 		: null;
 	return (
 		<group position={pos} rotation={[0, rot * D2R, tilt * D2R]} scale={[sc, sc, sc]}>
@@ -774,7 +774,13 @@ export const STORY_ROLES = Object.keys(ROL_GEAR);
 export const STORY_FACES = ['happy', 'surprised', 'worried', 'focused'];
 export const STORY_POSES = Object.keys(POSES);
 
+/** 08/12: preloads the scene's .glb models, then mounts the 3D scene with them already inside (see StoryModel.tsx) */
 export const Story3D: React.FC<{e: Show}> = ({e}) => {
+	const srcs = ((e.objs as O[]) ?? []).filter((o) => o.type === 'model').map((o) => o.src);
+	return useGlbReady(srcs) ? <Story3DScene e={e} /> : null;
+};
+
+const Story3DScene: React.FC<{e: Show}> = ({e}) => {
 	const frame = useCurrentFrame();
 	const {fps} = useVideoConfig();
 	const c = useColors();
@@ -800,7 +806,16 @@ export const Story3D: React.FC<{e: Show}> = ({e}) => {
 	// fades in as the vehicle's centre comes into the frame, so a plane flying in does not jerk the camera.
 	// `"fit": false` on the object keeps a deliberate close-up (e.g. the windows filling the screen).
 	const BOX: Record<string, [V3, V3]> = {plane: [[-1.85, -0.4, -1.7], [1.7, 0.9, 1.7]], train: [[-1.5, 0, -0.5], [1.5, 1.6, 0.5]]};
-	const longOnes = ((e.objs as O[]) ?? []).filter((o) => BOX[o.type] && o.fit !== false);
+	// 08/12: a .glb `model` with `foot` [long, wide, tall] or `length` fits the same way (its long side lies on x)
+	const modelBox = (o: O): [V3, V3] | null => {
+		const f = o.foot as number[] | undefined;
+		if (Array.isArray(f) && f.length === 3) return [[-f[0] / 2, 0, -f[1] / 2], [f[0] / 2, f[2], f[1] / 2]];
+		const L = o.length as number | undefined;
+		if (typeof L === 'number' && L > 0) return [[-L / 2, 0, -L * 0.175], [L / 2, (o.height as number) ?? L * 0.4, L * 0.175]];
+		return null;
+	};
+	const boxOf = (o: O): [V3, V3] | null => (o.type === 'model' ? modelBox(o) : BOX[o.type] ?? null);
+	const longOnes = ((e.objs as O[]) ?? []).filter((o) => boxOf(o) && o.fit !== false);
 	const fitK = (c: CamP, t: number): number => {
 		let need = 1;
 		const y = {...x, frame: t};
@@ -813,7 +828,7 @@ export const Story3D: React.FC<{e: Show}> = ({e}) => {
 			const w = interpolate(cn, [0.7, 1], [1, 0], clamp);
 			const sc = (o.scale as number) ?? 1;
 			const rot = new THREE.Euler(0, kfN(y, o.rots as Key<number>[], (o.rot as number) ?? 0) * D2R, kfN(y, o.tilts as Key<number>[], (o.tilt as number) ?? 0) * D2R);
-			const [a, b] = BOX[o.type];
+			const [a, b] = boxOf(o)!;
 			let lo = Infinity, hi = -Infinity;
 			for (const cx_ of [a[0], b[0]]) for (const cy of [a[1], b[1]]) for (const cz of [a[2], b[2]]) {
 				const v = new THREE.Vector3(cx_ * sc, cy * sc, cz * sc).applyEuler(rot).add(new THREE.Vector3(...(p as V3)));
