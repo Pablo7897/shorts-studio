@@ -1,0 +1,37 @@
+{
+  "id": "gta-en",
+  "name": "SECRET CITY",
+  "lang": "en",
+  "colors": {
+    "bg1": "#0D0820",
+    "bg2": "#2A0F45",
+    "accent": "#FF3EA5",
+    "accent2": "#3CF0FF",
+    "text": "#FFFFFF",
+    "dim": "#B9A6D9"
+  },
+  "mascot": "gta",
+  "scenery": "city",
+  "voice": {
+    "edge": {
+      "voice": "en-US-AndrewMultilingualNeural",
+      "rate": "+15%"
+    },
+    "elevenlabs": {
+      "voice_id": "",
+      "model": "eleven_multilingual_v2"
+    }
+  },
+  "music": {
+    "bpm": 100,
+    "root": 52,
+    "mood": "dark"
+  },
+  "follow": "FOLLOW",
+  "brand": {
+    "title": "SECRET CITY",
+    "tagline": "GTA 6 secrets\nand curiosities",
+    "pose": "cheer",
+    "env": "city"
+  }
+}

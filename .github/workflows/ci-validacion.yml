@@ -1,0 +1,53 @@
+# Validación de las reglas de make.py y del código de animación. Repositorio PÚBLICO: sin secretos.
+name: ci-validacion
+
+on:
+  push:
+    paths: ["tools/**", "src/**", "channels/**", "package.json", "package-lock.json", ".github/workflows/ci-validacion.yml"]
+  pull_request:
+    paths: ["tools/**", "src/**", "channels/**", "package.json", "package-lock.json", ".github/workflows/ci-validacion.yml"]
+  workflow_dispatch:
+
+# mínimo privilegio: solo leer el código
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Guardián del repo público (nada confidencial)
+        run: python tools/check_publico.py
+
+      - name: Dependencias de Python (solo las que importa make.py)
+        run: pip install --disable-pip-version-check numpy
+
+      - name: Reglas de make.py (guiones de prueba en tools/ci_guiones)
+        run: python tools/ci_validar.py
+
+      - name: Briefing (prueba de humo, sin datos locales)
+        run: python tools/preparar_briefing.py --fecha 2026-12-08
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Dependencias de Node
+        run: npm ci --no-fund --no-audit
+
+      - name: Compilar la animación (bundle de Remotion, sin renderizar)
+        run: npx remotion bundle src/index.ts --out-dir "$RUNNER_TEMP/bundle"

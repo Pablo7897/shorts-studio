@@ -1,0 +1,10 @@
+{
+ "_nota": "CI: DEBE fallar: scale3d sin valor numérico en un lado.",
+ "_espera": "scale3d",
+ "channel": "gym-es", "format": "dato", "tone": "estudio", "title": "CI: balanza mal", "sources": ["fixture de CI"],
+ "scenes": [
+  {"say": "La balanza lo deja claro.",
+   "show": {"type": "motion", "bg": "grid", "els": [
+     {"k": "scale3d", "at": 0, "y": 900, "h": 1000, "camMove": "sweep", "left": {"label": "DIETA", "value": "mucho"}, "right": {"label": "SUEÑO", "value": 18}}]}}
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "_nota": "CI: DEBE fallar: 3 escenas 3D sin estilo visual (máximo 2).",
+ "_espera": "máximo 2",
+ "channel": "gym-es", "format": "dato", "tone": "estudio", "title": "CI: demasiado 3D", "sources": ["fixture de CI"],
+ "scenes": [
+  {"say": "Uno.", "show": {"type": "motion", "bg": "grid", "els": [{"k": "layers3d", "at": 0, "y": 900, "h": 1000, "camMove": "sweep", "layers": [{"label": "A"}, {"label": "B"}]}]}},
+  {"say": "Dos.", "show": {"type": "motion", "bg": "dots", "els": [{"k": "count", "to": 2, "y": 800}]}},
+  {"say": "Tres.", "show": {"type": "motion", "bg": "grid", "els": [{"k": "gauge3d", "at": 0, "y": 900, "h": 1000, "camMove": "orbit", "value": 5}]}},
+  {"say": "Cuatro.", "show": {"type": "motion", "bg": "dots", "els": [{"k": "count", "to": 4, "y": 800}]}},
+  {"say": "Cinco.", "show": {"type": "motion", "bg": "grid", "els": [{"k": "flow3d", "at": 0, "y": 900, "h": 1000, "camMove": "zoom-in"}]}}
+ ]
+}

@@ -1,0 +1,61 @@
+# Comprobación previa a la rutina diaria de las 22:00 (Madrid). Repositorio PÚBLICO.
+#
+# Qué hace: a las 21:30 (hora de Madrid en invierno = 20:30 UTC) valida que la rama principal está sana
+# (guardián de datos, reglas de make.py, briefing de prueba). La rutina local hace `git pull --rebase` a las 22:00
+# y, si este workflow está en rojo, lo verá en GitHub antes de empezar.
+#
+# Seguridad:
+#  - No sube artefactos ni escribe en el repo: los logs de Actions de un repo público los puede ver cualquiera.
+#  - Las analíticas de YouTube NO se piden aquí: las lee el Centro de control en local. Si algún día se quieren
+#    en la nube, usar solo GitHub Secrets (Settings → Secrets and variables → Actions), nunca valores en el YAML:
+#        YT_CLIENT_ID       cliente OAuth de solo lectura (scope yt-analytics.readonly)
+#        YT_CLIENT_SECRET   su secreto
+#        YT_REFRESH_TOKEN   refresh token de la cuenta (uno por canal si hiciera falta: YT_REFRESH_TOKEN_GYM_ES…)
+#    y activar el paso «analiticas» poniendo la variable de repositorio ANALITICAS_NUBE = true. Ese paso nunca
+#    imprime los valores (GitHub los enmascara) ni guarda resultados en el repo ni en artefactos.
+name: pre-rutina
+
+on:
+  schedule:
+    - cron: "30 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Guardián del repo público
+        run: python tools/check_publico.py
+
+      - name: Reglas de make.py
+        run: |
+          pip install --disable-pip-version-check numpy
+          python tools/ci_validar.py
+
+      - name: Briefing de prueba (sin datos locales; no se guarda)
+        run: python tools/preparar_briefing.py
+
+      - name: Analíticas en la nube (desactivado salvo ANALITICAS_NUBE = true)
+        if: ${{ vars.ANALITICAS_NUBE == 'true' }}
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          # Solo comprueba que los secretos existen; nunca los imprime.
+          for v in YT_CLIENT_ID YT_CLIENT_SECRET YT_REFRESH_TOKEN; do
+            if [ -z "${!v}" ]; then echo "Falta el secreto $v"; exit 1; fi
+          done
+          echo "Secretos presentes. La descarga de analíticas sigue haciéndose en local (Centro de control)."

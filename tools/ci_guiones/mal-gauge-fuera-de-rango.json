@@ -1,0 +1,10 @@
+{
+ "_nota": "CI: DEBE fallar: el valor del gauge3d está fuera de min/max.",
+ "_espera": "gauge3d",
+ "channel": "gym-es", "format": "dato", "tone": "estudio", "title": "CI: gauge mal", "sources": ["fixture de CI"],
+ "scenes": [
+  {"say": "El pulso sube a doscientos cincuenta.",
+   "show": {"type": "motion", "bg": "grid", "els": [
+     {"k": "gauge3d", "at": 0, "y": 900, "h": 1000, "camMove": "zoom-in", "value": 250, "min": 60, "max": 200}]}}
+ ]
+}

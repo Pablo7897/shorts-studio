@@ -1,0 +1,59 @@
+# REPOSITORIO PÚBLICO (08/12/2026).
+# Lista blanca: se ignora TODO lo de la raíz salvo lo permitido abajo. Antes de cada push,
+# `python tools/check_publico.py` comprueba que nada confidencial va a subir (y la CI lo repite).
+
+/*
+!/.gitignore
+!/README.md
+!/RUTINA-DIARIA.md
+!/package.json
+!/package-lock.json
+!/.github/
+!/tools/
+!/src/
+!/channels/
+
+# --- Siempre fuera, también dentro de las carpetas permitidas ---------------------------------------
+.env*
+*secret*
+*token*
+*credential*
+chrome*
+cookies*
+historial.md
+registro/
+out/
+node_modules/
+.bak*
+*.bak*
+*.bak
+privado/
+*.local.*
+
+# datos personales, cuentas e historial interno
+**/cuentas*.json
+**/estado.json
+**/historial*
+**/pendientes/
+**/campañas/
+
+# scripts de un solo día (llevan rutas de la máquina) y modelos pesados
+tools/_*
+tools/modelos/
+
+# binarios, medios y restos de ejecución
+__pycache__/
+*.pyc
+*.log
+*.mp4
+*.mp3
+*.wav
+*.bin
+*.zip
+*.png
+*.jpg
+*.jpeg
+*.webp
+.DS_Store
+Thumbs.db
+desktop.ini

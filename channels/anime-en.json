@@ -1,0 +1,37 @@
+{
+  "id": "anime-en",
+  "name": "THEORY TIDE",
+  "lang": "en",
+  "colors": {
+    "bg1": "#07070F",
+    "bg2": "#0E3E6E",
+    "accent": "#E0482C",
+    "accent2": "#FFC94A",
+    "text": "#FFFFFF",
+    "dim": "#C9B48A"
+  },
+  "mascot": "pip",
+  "scenery": "sea",
+  "voice": {
+    "edge": {
+      "voice": "en-US-AndrewMultilingualNeural",
+      "rate": "+6%"
+    },
+    "elevenlabs": {
+      "voice_id": "",
+      "model": "eleven_multilingual_v2"
+    }
+  },
+  "music": {
+    "bpm": 92,
+    "root": 50,
+    "mood": "dark"
+  },
+  "follow": "FOLLOW",
+  "brand": {
+    "title": "THEORY TIDE",
+    "tagline": "Anime & manga theories\nfrom official chapters",
+    "pose": "point",
+    "env": "sea"
+  }
+}

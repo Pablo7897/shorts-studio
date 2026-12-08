@@ -1,0 +1,16 @@
+{
+ "_nota": "CI: guion mínimo que DEBE pasar las reglas de make.py (flow3d + gauge3d con 2D en medio).",
+ "channel": "gym-es", "format": "dato", "tone": "estudio", "title": "CI: datos 3D", "sources": ["fixture de CI"],
+ "scenes": [
+  {"say": "La sangre lleva los aminoácidos al músculo y tras entrenar el flujo se duplica.",
+   "show": {"type": "motion", "bg": "rays", "els": [
+     {"k": "title", "text": "FLUJO", "y": 220, "size": 92},
+     {"k": "flow3d", "at": 0, "y": 900, "h": 1000, "camMove": "orbit", "path": "pipe", "particle": "cell", "count": 18, "speeds": [{"at": "duplica", "v": 0.3}]}]}},
+  {"say": "Un dato rápido en medio.",
+   "show": {"type": "motion", "bg": "dots", "els": [{"k": "count", "to": 8, "suffix": " h", "y": 800}]}},
+  {"say": "En una serie dura el pulso sube a ciento setenta.",
+   "show": {"type": "motion", "bg": "grid", "els": [
+     {"k": "gauge3d", "at": 0, "y": 900, "h": 1000, "camMove": "top-down", "value": 170, "min": 60, "max": 200,
+      "zones": [{"to": 120}, {"to": 160}, {"to": 200}]}]}}
+ ]
+}

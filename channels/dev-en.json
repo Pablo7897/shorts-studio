@@ -1,0 +1,15 @@
+{
+  "id": "dev-en",
+  "name": "DEV RETHINK",
+  "lang": "en",
+  "colors": {
+    "bg1": "#07131A",
+    "bg2": "#0F2A33",
+    "accent": "#2DE2C5",
+    "accent2": "#A8F5E8",
+    "text": "#FFFFFF",
+    "dim": "#A9BDC4"
+  },
+  "mascot": "none",
+  "follow": "FOLLOW"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "gym-es",
+  "name": "CIENCIA DEL GYM",
+  "lang": "es",
+  "colors": {
+    "bg1": "#090C1A",
+    "bg2": "#1A1033",
+    "accent": "#B6FF3B",
+    "accent2": "#D4FF5C",
+    "text": "#FFFFFF",
+    "dim": "#9AA3C7"
+  },
+  "mascot": "gym",
+  "scenery": "gym",
+  "voice": {
+    "edge": {
+      "voice": "es-ES-AlvaroNeural",
+      "rate": "+10%"
+    },
+    "elevenlabs": {
+      "voice_id": "",
+      "model": "eleven_multilingual_v2"
+    }
+  },
+  "music": {
+    "bpm": 112,
+    "root": 57,
+    "mood": "energetic"
+  },
+  "follow": "SÍGUEME",
+  "brand": {
+    "title": "CIENCIA DEL GYM",
+    "tagline": "Mitos del gimnasio,\nexplicados con estudios reales",
+    "pose": "flex"
+  }
+}
