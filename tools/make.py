@@ -191,7 +191,7 @@ MODELS_DIR = os.path.join(ROOT, "public", "models")
 MODELS_FUENTES = os.path.join(MODELS_DIR, "_fuentes.txt")  # archivo | autor | licencia | URL (fuera de git)
 
 
-def _num(v):
+def _pos(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
 
 
@@ -199,19 +199,19 @@ def story_model_foot(o):
     """08/12: huella (medio largo, medio ancho, alto) de un `model` .glb a escala 1. El lado largo va en x (StoryModel.tsx
     lo gira así). Orden: `foot` [largo, ancho, alto] → `length` (ancho ≈ 0,35 del largo) → la del `fallback` → por `height`."""
     f = o.get("foot")
-    if isinstance(f, list) and len(f) == 3 and all(_num(v) for v in f):
+    if isinstance(f, list) and len(f) == 3 and all(_pos(v) for v in f):
         return f[0] / 2, f[1] / 2, f[2]
     L = o.get("length")
-    if _num(L):
+    if _pos(L):
         h = o.get("height")
-        return L / 2, L * 0.175, h if _num(h) else L * 0.4
+        return L / 2, L * 0.175, h if _pos(h) else L * 0.4
     fb = o.get("fallback", "block")
     if fb in STORY_FOOT:
         return STORY_FOOT[fb]
     if fb == "block":
         w, h, d = o.get("size") or [2, 0.6, 1]
         return w / 2, d / 2, h
-    h = o.get("height") if _num(o.get("height")) else 1.6
+    h = o.get("height") if _pos(o.get("height")) else 1.6
     return max(0.3, h * 0.3), max(0.3, h * 0.3), h
 
 
@@ -775,10 +775,10 @@ def check_layout(g, vdir=None):
                             print(f"  aviso: escena {i}: {a_}")
                         errs.extend(f"escena {i}: {m_}" for m_ in merrs)
                     for fld in ("length", "height"):
-                        if o.get(fld) is not None and not _num(o.get(fld)):
+                        if o.get(fld) is not None and not _pos(o.get(fld)):
                             errs.append(f"escena {i}: model (objeto {j}) \"{fld}\" tiene que ser un número > 0")
                     ft = o.get("foot")
-                    if ft is not None and not (isinstance(ft, list) and len(ft) == 3 and all(_num(v) for v in ft)):
+                    if ft is not None and not (isinstance(ft, list) and len(ft) == 3 and all(_pos(v) for v in ft)):
                         errs.append(f"escena {i}: model (objeto {j}) \"foot\" tiene que ser [largo, ancho, alto] en unidades > 0")
                     if o.get("fallback", "block") not in STORY_FALLBACK:
                         errs.append(f"escena {i}: model \"fallback\" \"{o.get('fallback')}\" no existe (usa {', '.join(sorted(STORY_FALLBACK))})")
