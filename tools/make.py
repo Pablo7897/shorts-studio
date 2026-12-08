@@ -169,10 +169,16 @@ def check_data3d(i, e):
                     errs.append(f"escena {i}: gauge3d \"zones\": de 2 a 6 zonas con \"to\" numérico, en orden y ≤ max")
     return errs
 # story3d kit (src/scenes3d/StoryProps.tsx, 05/12/2026)
-STORY_TYPES = {"person", "block", "deck", "pier", "joint", "arrow", "balance", "ruler", "sun", "thermo", "car", "train", "plane"}
+STORY_TYPES = {"person", "block", "deck", "pier", "joint", "arrow", "balance", "ruler", "sun", "thermo", "car", "train", "plane", "model"}
 STORY_GEAR = {"none", "helmet", "coat", "pilot"}
 STORY_FACES = {"happy", "surprised", "worried", "focused"}
-STORY_POSES = {"idle", "point", "raise", "cheer", "think", "shrug", "hold"}
+STORY_POSES = {"idle", "point", "raise", "cheer", "think", "shrug", "hold", "neutral", "pensando", "sorprendido", "senalando", "caminando"}
+# story3d v2 (08/12/2026): escenarios, planos y roles (src/scenes3d/storyV2.ts, StorySets.tsx, StoryProps.tsx)
+STORY_ESCENARIOS = {"exterior", "interior", "blueprint", "macro"}
+STORY_PLANOS = {"general", "detalle", "contrapicado", "travelling"}
+STORY_ROLES = {"ingeniero", "cientifico", "piloto", "civil"}
+STORY_FALLBACK = {"block", "pier", "car", "train", "plane", "none"}
+MIN_ESCENARIOS, MIN_PLANOS = 2, 3  # por vídeo de stories
 STORY_ATMOS = {"day-sky", "sunset-warm", "night-sky", "lab-clean", "studio-dark"}  # 05/12 v2: atmósferas oficiales
 STORY_TEXTURES = {"concrete", "stone", "metal", "skin", "asphalt", "soil", "lead", "grass", "paving", "sand", "water", "none"}  # 05/12: texturas procedurales
 STORY_SURFACES = {"grid", "grass", "paving", "sand", "concrete"}
@@ -292,6 +298,33 @@ def _ndc_x(cam, p, aspect):
     return sum(d[k] * r[k] for k in range(3)) / (z * tan_h), True
 
 
+def _low_shot(c, eye, lift, dist_k, max_up):
+    t = [c["target"][0], c["target"][1] + lift, c["target"][2]]
+    d = c["dist"] * dist_k
+    s_ = max(-0.95, min(0.95, (eye - t[1]) / d))
+    return {**c, "target": t, "dist": d, "pitch": max(-max_up, math.degrees(math.asin(s_)))}
+
+
+def story_plano_cam(c, plano, escenario, p):
+    """misma cámara que planoCam() de src/scenes3d/storyV2.ts (cambia las dos a la vez)"""
+    c = {**c, "target": list(c["target"])}
+    if escenario == "macro":
+        c = _low_shot({**c, "fov": c["fov"] + 8}, 0.18, 0.5, 0.8, 22)
+    if plano == "general":
+        c = {**c, "dist": c["dist"] * 1.3, "pitch": c["pitch"] + 6}
+    elif plano == "detalle":
+        c = {**c, "dist": c["dist"] * 0.62, "fov": max(24, c["fov"] - 6)}
+    elif plano == "contrapicado" and escenario != "macro":
+        c = _low_shot(c, 0.45, 0.8, 0.9, 18)
+    elif plano == "travelling":
+        q = max(0.0, min(1.0, p))
+        sm = q * q * (3 - 2 * q)
+        c = {**c, "target": [c["target"][0] - 0.8 + 1.6 * sm, c["target"][1], c["target"][2]], "yaw": c["yaw"] - 14 + 28 * sm}
+    if c["target"][1] + c["dist"] * math.sin(math.radians(c["pitch"])) < 0.12:
+        c = _low_shot(c, 0.12, 0, 1, 25)
+    return c
+
+
 def story_edge_people(e, say):
     """[(objeto, motivo)] de los muñecos que quedan cortados por un borde lateral o que nunca entran en cuadro"""
     words = re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", _plain(say))
@@ -303,6 +336,11 @@ def story_edge_people(e, say):
     for k in sorted(ck[1:], key=lambda k: _word_idx(words, k.get("at"))):
         cur = {**cur, **{f: k[f] for f in ("target", "dist", "yaw", "pitch", "fov") if f in k}}
         cams.append((_word_idx(words, k.get("at")), dict(cur)))
+    # v2 (08/12): el plano y el escenario cambian la cámara; travelling se mira al principio y al final de la escena
+    nw = max(1, len(words))
+    cams = [(ti, story_plano_cam(c, e.get("plano"), e.get("escenario"), ti / nw)) for ti, c in cams]
+    if e.get("plano") == "travelling":
+        cams += [(ti + 0.001, story_plano_cam(c0, "travelling", e.get("escenario"), 1.0)) for ti, c0 in [(nw - 1, cur)]]
     aspect = 1080 / (e.get("h") or 1920)
     out = []
     for j, o in enumerate(e.get("objs", [])):
@@ -642,6 +680,16 @@ def check_layout(g, vdir=None):
                     for p in [o.get("pose", "idle")] + [k.get("v") for k in o.get("poses", [])]:
                         if p not in STORY_POSES:
                             errs.append(f"escena {i}: person pose \"{p}\" no existe (usa {', '.join(sorted(STORY_POSES))})")
+                    if o.get("rol") is not None and o.get("rol") not in STORY_ROLES:
+                        errs.append(f"escena {i}: person \"rol\" \"{o.get('rol')}\" no existe (usa {', '.join(sorted(STORY_ROLES))})")
+                if t == "model":
+                    src = o.get("src")
+                    if not (isinstance(src, str) and re.fullmatch(r"models/[\w.-]+\.glb", src)):
+                        errs.append(f"escena {i}: model (objeto {j}) necesita \"src\": \"models/<nombre>.glb\" (archivo en public/models/)")
+                    elif not os.path.exists(os.path.join(ROOT, "public", *src.split("/"))):
+                        print(f"  aviso: escena {i}: {src} no existe; se dibuja el respaldo \"{o.get('fallback', 'block')}\"")
+                    if o.get("fallback", "block") not in STORY_FALLBACK:
+                        errs.append(f"escena {i}: model \"fallback\" \"{o.get('fallback')}\" no existe (usa {', '.join(sorted(STORY_FALLBACK))})")
                 if o.get("texture") is not None and o.get("texture") not in STORY_TEXTURES:
                     errs.append(f"escena {i}: story3d objeto {j} \"texture\": \"{o.get('texture')}\" no existe (usa {', '.join(sorted(STORY_TEXTURES))})")
                 pos = o.get("pos", [0, 0, 0])
@@ -692,8 +740,19 @@ def check_layout(g, vdir=None):
                     errs.append(f"escena {i}: story3d sfx con \"vol\" > 0.35: los efectos van por debajo de la voz")
             if not e.get("cam"):
                 errs.append(f"escena {i}: story3d sin \"cam\" (pon al menos el encuadre inicial)")
+            if e.get("escenario") not in STORY_ESCENARIOS:
+                errs.append(f"escena {i}: story3d \"escenario\" {e.get('escenario')!r}: pon uno de {', '.join(sorted(STORY_ESCENARIOS))} (v2, 08/12/2026)")
+            if e.get("plano") not in STORY_PLANOS:
+                errs.append(f"escena {i}: story3d \"plano\" {e.get('plano')!r}: pon uno de {', '.join(sorted(STORY_PLANOS))} (v2, 08/12/2026)")
     if stories:
-        pass
+        # v2 (08/12/2026): variedad real: al menos 2 escenarios y 3 tipos de plano distintos por vídeo
+        s3 = [e for sc in g["scenes"] for e in sc.get("show", {}).get("els", []) if isinstance(e, dict) and e.get("k") == "story3d"]
+        escs = {e.get("escenario") for e in s3} & STORY_ESCENARIOS
+        plns = {e.get("plano") for e in s3} & STORY_PLANOS
+        if len(escs) < MIN_ESCENARIOS:
+            errs.append(f"stories: {len(escs)} escenario(s) ({', '.join(sorted(escs)) or 'ninguno'}): combina al menos {MIN_ESCENARIOS} (exterior, interior, blueprint, macro)")
+        if len(plns) < MIN_PLANOS:
+            errs.append(f"stories: {len(plns)} tipo(s) de plano ({', '.join(sorted(plns)) or 'ninguno'}): usa al menos {MIN_PLANOS} distintos (general, detalle, contrapicado, travelling)")
     elif g.get("style") == "visual":
         scenes = g["scenes"]
         last = len(scenes) - 1

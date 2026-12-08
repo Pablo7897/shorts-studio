@@ -5,6 +5,9 @@ import {clamp, cueFrame, useColors, useScene} from '../core';
 import {CamP, project, Stage, Txt, V3} from '../three3d';
 import {Show} from '../types';
 import {storyTex} from './storyTextures';
+import {ModelGlb} from './StoryModel';
+import {StorySet} from './StorySets';
+import {ESCENARIO_ATMOS, ESCENARIO_SURFACE, planoCam} from './storyV2';
 
 /*
  * story3d (05/12/2026): modular cel-shaded 3D kit for the micro-story channels (stories-es / stories-en).
@@ -27,10 +30,18 @@ import {storyTex} from './storyTextures';
  *                                                              every camera key with `at` also gets a soft whoosh
  *                                                              (camSfx: false turns it off)}
  *
+ * v2 (08/12/2026): escenario: exterior | interior | blueprint | macro (StorySets.tsx; sets the default atmosphere and floor),
+ *   plano: general | detalle | contrapicado | travelling (storyV2.ts, laid over `cam`), despiece: [{at, v: 0..1}]
+ *   (blueprint idea: the pieces lift apart like a model kit; people stay on the floor).
+ *
  * Object types:
  *   person   capsule figure: color, face (happy | surprised | worried | focused), faces [{at, face}],
- *            pose (idle | point | raise | think | shrug | hold | cheer), poses [{at, pose}],
- *            gear: none | helmet (engineer) | coat (lab coat) | pilot
+ *            pose (idle | point | raise | think | shrug | hold | cheer, and v2: neutral | pensando | sorprendido |
+ *            senalando | caminando), poses [{at, pose}],
+ *            gear: none | helmet (engineer) | coat (lab coat) | pilot; or v2 rol: ingeniero | cientifico | piloto | civil
+ *            (gear + accessories: hi-vis vest, glasses, epaulettes and tie, cap and backpack). Always alive: weight shift,
+ *            head tilt and a little bounce on every pose change; `caminando` walks on the spot.
+ *   model    light .glb from public/models/ (StoryModel.tsx): src, height, fallback (procedural piece if missing)
  *   block    box that can grow and break: size [w, h, d], color, expand [{at, v}] (x grows by v * grow), grow (1),
  *            anchor (left | center), crack [{at, v: 0..1}] (splits in two halves that drop and tilt)
  *   deck     segmented bridge deck: length, width, thick, color, expand [{at, v}] (length * grow * v), grow (0.08),
@@ -110,17 +121,35 @@ const POSES: Record<string, number[]> = {
 	think: [10, 30, -14, 135],
 	shrug: [55, 35, 55, 35],
 	hold: [6, 70, 6, 70],
+	// v2 (08/12/2026): Spanish names used by the guiones
+	neutral: [10, 0, 10, 0],
+	pensando: [10, 30, -14, 135],
+	sorprendido: [128, 30, 128, 30],
+	senalando: [12, 0, 18, 88],
+	caminando: [8, 0, 8, 0],
 };
+// face a pose brings when the guion gives none
+const POSE_FACE: Record<string, string> = {pensando: 'focused', think: 'focused', sorprendido: 'surprised'};
+// rol (v2) -> gear
+const ROL_GEAR: Record<string, string> = {ingeniero: 'helmet', cientifico: 'coat', piloto: 'pilot', civil: 'none'};
 const Person: React.FC<{o: O; x: Ctx; speed: number}> = ({o, x, speed}) => {
 	const shirt = col(x, o.color, x.accent);
-	const face = step(x, o.faces as Key<string>[], (o.face as string) ?? 'happy');
+	const pose0 = (o.pose as string) ?? 'idle';
+	const poseNow = step(x, o.poses as Key<string>[], pose0);
+	const face = step(x, o.faces as Key<string>[], (o.face as string) ?? POSE_FACE[pose0] ?? 'happy');
 	const poseKeys = ((o.poses as Key<string>[]) ?? []).map((k) => ({at: k.at, v: POSES[k.v] ?? POSES.idle, dur: 9}));
 	const [lo, lf, ro, rf] = kfA(x, [{v: POSES[(o.pose as string) ?? 'idle'] ?? POSES.idle}, ...poseKeys], POSES.idle);
 	const t = x.frame;
-	const walk = Math.min(1, speed * 25);
+	const walk = poseNow === 'caminando' ? 1 : Math.min(1, speed * 25);
+	// alive (v2): weight shift, head tilt, and a small hop each time the pose changes
+	const lastChange = Math.max(0, ...((o.poses as Key<string>[]) ?? []).map((k) => x.cue(k.at, 0)).filter((f) => f <= t));
+	const hop = ((o.poses as Key<string>[]) ?? []).length ? Math.max(0, Math.sin(Math.min(1, (t - lastChange) / 8) * Math.PI)) * 0.06 : 0;
+	const sway = Math.sin(t / 23 + ((o.pos as number[])?.[0] ?? 0)) * 2.2;
+	const bob = walk * Math.abs(Math.sin(t * 0.45)) * 0.05;
 	const swing = Math.sin(t * 0.45) * 28 * walk;
 	const breathe = 1 + 0.015 * Math.sin(t / 14);
-	const gear = (o.gear as string) ?? 'none';
+	const rol = o.rol as string | undefined;
+	const gear = (o.gear as string) ?? (rol ? ROL_GEAR[rol] : undefined) ?? 'none';
 	const skin = '#F3DCC4';
 	const brow = face === 'worried' ? 18 : face === 'focused' ? -16 : face === 'surprised' ? 6 : 0;
 	const browY = face === 'surprised' ? 1.84 : 1.8;
@@ -137,7 +166,7 @@ const Person: React.FC<{o: O; x: Ctx; speed: number}> = ({o, x, speed}) => {
 		</group>
 	);
 	return (
-		<group>
+		<group position={[0, hop + bob, 0]} rotation={[0, 0, sway * D2R * 0.4]}>
 			{/* legs */}
 			{[-1, 1].map((s) => (
 				<group key={s} position={[0.13 * s, 0.52, 0]} rotation={[s * swing * D2R, 0, 0]}>
@@ -169,11 +198,72 @@ const Person: React.FC<{o: O; x: Ctx; speed: number}> = ({o, x, speed}) => {
 						<Mat c={x.accent2} e={0.3} />
 					</mesh>
 				) : null}
+				{rol === 'ingeniero' ? (
+					<group>
+						{/* hi-vis vest with two reflective stripes */}
+						<mesh position={[0, 0.98, 0]} castShadow>
+							<cylinderGeometry args={[0.335, 0.335, 0.62, 24, 1, true]} />
+							<meshStandardMaterial color="#FF8A1F" roughness={0.6} side={THREE.DoubleSide} />
+						</mesh>
+						{[0.86, 1.08].map((yy) => (
+							<mesh key={yy} position={[0, yy, 0]} userData={{noLines: true}}>
+								<cylinderGeometry args={[0.34, 0.34, 0.05, 24, 1, true]} />
+								<meshStandardMaterial color="#F4F6FA" emissive="#F4F6FA" emissiveIntensity={0.3} side={THREE.DoubleSide} />
+							</mesh>
+						))}
+					</group>
+				) : null}
+				{rol === 'piloto' ? (
+					<group>
+						{[-1, 1].map((s2) => (
+							<mesh key={s2} position={[0.3 * s2, 1.38, 0]} castShadow>
+								<boxGeometry args={[0.16, 0.04, 0.2]} />
+								<Mat c="#F3D36B" />
+							</mesh>
+						))}
+						<mesh position={[0, 1.05, 0.29]} castShadow>
+							<boxGeometry args={[0.07, 0.3, 0.03]} />
+							<Mat c="#1C2C4C" />
+						</mesh>
+					</group>
+				) : null}
+				{rol === 'civil' ? (
+					<mesh position={[0, 1.0, -0.33]} castShadow>
+						<boxGeometry args={[0.42, 0.5, 0.2]} />
+						<Mat c={x.accent2} />
+					</mesh>
+				) : null}
 			</group>
 			{arm(-1, lo, lf)}
 			{arm(1, ro, rf)}
 			{/* head */}
-			<group position={[0, 1.64, 0]}>
+			<group position={[0, 1.64, 0]} rotation={[Math.sin(t / 31) * 0.05, Math.sin(t / 41) * 0.12, Math.sin(t / 27) * 0.04 + (poseNow === 'pensando' || poseNow === 'think' ? 0.12 : 0)]}>
+				{rol === 'cientifico' ? (
+					<group position={[0, 0.04, 0.31]}>
+						{[-1, 1].map((s2) => (
+							<mesh key={s2} position={[0.12 * s2, 0, 0]} userData={{noLines: true}}>
+								<torusGeometry args={[0.075, 0.012, 6, 18]} />
+								<meshBasicMaterial color={INK} />
+							</mesh>
+						))}
+						<mesh userData={{noLines: true}}>
+							<boxGeometry args={[0.09, 0.012, 0.012]} />
+							<meshBasicMaterial color={INK} />
+						</mesh>
+					</group>
+				) : null}
+				{rol === 'civil' ? (
+					<group position={[0, 0.2, 0]}>
+						<mesh castShadow>
+							<sphereGeometry args={[0.35, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+							<Mat c={x.accent} />
+						</mesh>
+						<mesh position={[0, 0.0, 0.33]} rotation={[0.15, 0, 0]} castShadow>
+							<boxGeometry args={[0.42, 0.03, 0.26]} />
+							<Mat c={x.accent} />
+						</mesh>
+					</group>
+				) : null}
 				<mesh castShadow>
 					<sphereGeometry args={[0.34, 32, 24]} />
 					<Mat c={skin} />
@@ -588,10 +678,11 @@ const Plane: React.FC<{o: O; x: Ctx}> = ({o, x}) => {
 };
 
 /* ------------------------------------------------------------------------------------------ the scene */
-const Obj: React.FC<{o: O; x: Ctx}> = ({o, x}) => {
+const Obj: React.FC<{o: O; x: Ctx; lift?: number}> = ({o, x, lift = 0}) => {
 	const k = appear(x, o.at as At, o.out as At);
 	const base = (o.pos as V3) ?? [0, 0, 0];
-	const pos = kfA(x, o.move as Key<number[]>[], base) as V3;
+	const pos0 = kfA(x, o.move as Key<number[]>[], base) as V3;
+	const pos = [pos0[0], pos0[1] + lift, pos0[2]] as V3;
 	// distance travelled (for wheels) and speed (for walking)
 	const prev = kfA({...x, frame: x.frame - 1}, o.move as Key<number[]>[], base);
 	const speed = Math.hypot(pos[0] - prev[0], pos[2] - prev[2]);
@@ -615,6 +706,7 @@ const Obj: React.FC<{o: O; x: Ctx}> = ({o, x}) => {
 		: t === 'car' ? <Car o={o} x={x} dist={dist} />
 		: t === 'train' ? <Train o={o} x={x} dist={dist} />
 		: t === 'plane' ? <Plane o={o} x={x} />
+		: t === 'model' ? <ModelGlb src={o.src as string} height={(o.height as number) ?? 1.6} fallback={<Obj o={{...o, type: (o.fallback as string) ?? 'block', move: undefined, pos: [0, 0, 0], rot: 0, rots: undefined, tilt: 0, tilts: undefined, scale: 1, at: undefined, out: undefined}} x={x} />} />
 		: null;
 	return (
 		<group position={pos} rotation={[0, rot * D2R, tilt * D2R]} scale={[sc, sc, sc]}>
@@ -676,8 +768,9 @@ export const STORY_SKIES = ['night', 'day', 'warm', 'cold', 'sunset', ...STORY_A
 const HEAT: Record<string, number> = {'night-sky': 0.3, night: 0.3, cold: 0.12, 'lab-clean': 0.4, 'studio-dark': 0.4, 'day-sky': 0.55, day: 0.55, warm: 0.8, 'sunset-warm': 0.8, sunset: 0.65};
 export const STORY_SFX = ['whoosh', 'boom', 'tick', 'pop'];
 
-export const STORY_TYPES = ['person', 'block', 'deck', 'pier', 'joint', 'arrow', 'balance', 'ruler', 'sun', 'thermo', 'car', 'train', 'plane'];
+export const STORY_TYPES = ['person', 'block', 'deck', 'pier', 'joint', 'arrow', 'balance', 'ruler', 'sun', 'thermo', 'car', 'train', 'plane', 'model'];
 export const STORY_GEAR = ['none', 'helmet', 'coat', 'pilot'];
+export const STORY_ROLES = Object.keys(ROL_GEAR);
 export const STORY_FACES = ['happy', 'surprised', 'worried', 'focused'];
 export const STORY_POSES = Object.keys(POSES);
 
@@ -687,9 +780,11 @@ export const Story3D: React.FC<{e: Show}> = ({e}) => {
 	const c = useColors();
 	const {scene, lead} = useScene();
 	const x: Ctx = {frame, fps, cue: (at, fb = 0) => cueFrame(scene, lead, at, fb), accent: c.accent, accent2: c.accent2, text: c.text, bg1: c.bg1, bg2: c.bg2};
+	const sceneDur = Math.max(1, (scene as {dur?: number}).dur ?? 150);
 	// atmosphere (v2) / sky (v1): default day when a sun is in the scene, otherwise night
 	const hasSun = ((e.objs as O[]) ?? []).some((o) => o.type === 'sun');
-	const atmo = e.atmosphere ?? e.sky;
+	const esc = e.escenario as string | undefined;
+	const atmo = e.atmosphere ?? e.sky ?? (esc ? ESCENARIO_ATMOS[esc] : undefined);
 	const atmoName = typeof atmo === 'string' ? atmo : Array.isArray(atmo) ? ((atmo[0] as Key<string>)?.v ?? '') : hasSun ? 'day-sky' : 'night-sky';
 	x.heat = HEAT[atmoName] ?? 0.4;
 	// camera: keyframes + a slow constant orbit and breathing, so it never stands still
@@ -742,6 +837,9 @@ export const Story3D: React.FC<{e: Show}> = ({e}) => {
 			pitch: kfN(y, keys('pitch'), d0.pitch) + 0.8 * Math.sin(t / 37),
 			fov: kfN(y, keys('fov'), d0.fov),
 		};
+		// v2 (08/12): shot type and set over the keyed camera
+		const cv = planoCam(c, e.plano, e.escenario, t / sceneDur);
+		Object.assign(c, cv);
 		if (longOnes.length) {
 			// two passes: backing off changes the projection, so measure again from the new distance
 			c.dist *= fitK(c, t);
@@ -768,7 +866,13 @@ export const Story3D: React.FC<{e: Show}> = ({e}) => {
 		}
 		return {...o, pos: [p[0], lo, p[2]], move: undefined};
 	});
-	const objs = placed.map((o, i) => <Obj key={i} o={o} x={x} />);
+	// despiece (v2): pieces lift apart like a model kit, each one a little higher; people stay on the floor
+	const split = kfN(x, e.despiece as Key<number>[], 0);
+	let liftN = 0;
+	const objs = placed.map((o, i) => {
+		const lift = o.type === 'person' || o.type === 'arrow' || o.type === 'sun' ? 0 : split * 0.6 * ++liftN;
+		return <Obj key={i} o={o} x={x} lift={lift} />;
+	});
 	// label manager (v2): when a label enters on screen where an earlier one still is, the earlier one fades out fast
 	// and is completely gone before the new one springs in, so two pills never cross
 	// 06/12: a force arrow never crosses behind or over an active pill label. While the label is on screen, every
@@ -853,7 +957,7 @@ export const Story3D: React.FC<{e: Show}> = ({e}) => {
 	});
 	const ground = (e.ground as string) ?? 'floor';
 	// floor surface (05/12): grid in the lab and at night, grass outdoors by day, or `surface` by hand
-	const surface = (e.surface as string) ?? (atmoName === 'lab-clean' || atmoName === 'studio-dark' || atmoName === 'night-sky' || atmoName === 'night' ? 'grid' : 'grass');
+	const surface = (e.surface as string) ?? (esc ? ESCENARIO_SURFACE[esc] : undefined) ?? (atmoName === 'lab-clean' || atmoName === 'studio-dark' || atmoName === 'night-sky' || atmoName === 'night' ? 'grid' : 'grass');
 	const waterTex = ground === 'water' ? storyTex('water', 16, 16) : null;
 	if (waterTex) waterTex.offset.set(t * 0.0009, t * 0.0004);
 	const gy = (e.groundY as number) ?? 0;
@@ -904,6 +1008,7 @@ export const Story3D: React.FC<{e: Show}> = ({e}) => {
 				</mesh>
 			) : null}
 			{ground === 'floor' && surface === 'grid' ? <gridHelper key={sk.grid} args={[120, 60, sk.grid, sk.grid]} position={[0, gy + 0.005, 0]} /> : null}
+			{esc ? <StorySet kind={esc} t={t} gy={gy} accent={c.accent} accent2={c.accent2} floor={sk.floor} /> : null}
 			{objs}
 		</Stage>
 		</>

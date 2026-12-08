@@ -44,6 +44,10 @@ EXPLORA_CADA = 4  # 1 de cada 4 vídeos explora tono
 NUEVOS_3D = ["flow3d", "scale3d", "layers3d", "gauge3d"]
 THREE_D = ["bars3d", "spin3d", "map3d", "muscle3d", "gta3d", "story3d"] + NUEVOS_3D
 CAM_MOVES = ["zoom-in", "top-down", "orbit", "sweep"]
+ESCENARIOS = ["exterior", "interior", "blueprint", "macro"]  # story3d v2 (08/12/2026)
+PLANOS = ["general", "detalle", "contrapicado", "travelling"]
+POSES_V2 = ["neutral", "pensando", "sorprendido", "senalando", "caminando"]
+ROLES = ["ingeniero", "cientifico", "piloto", "civil"]
 MOTION_2D = ["trial", "rain", "chart", "ring", "versus", "count", "stamp", "timeline", "cards", "meter", "ticker", "flow", "form"]
 
 
@@ -241,6 +245,20 @@ def plan_visual(rng, fam, usados_3d, seqs_evitar):
     return [{"k": k, "camMove": c, "para": PARA_QUE.get(k, "")} for k, c in seq], dos_d, seq
 
 
+def plan_stories(rng, n_escenas, evitar_primero):
+    """escenario y plano por escena: >= 2 escenarios (nunca el mismo dos escenas seguidas) y >= 3 planos distintos"""
+    for _ in range(80):
+        esc = []
+        for i in range(n_escenas):
+            esc.append(elige(rng, ESCENARIOS, set(esc[-1:]) | (evitar_primero if i == 0 else set())))
+        pl = []
+        for i in range(n_escenas):
+            pl.append(elige(rng, PLANOS, set(pl[-1:])))
+        if len(set(esc)) >= 2 and len(set(pl)) >= 3:
+            break
+    return esc, pl
+
+
 def tono_plan(fam, canal, hist, pcts, explorar, rng):
     tonos = TONOS[fam]
     por_tono = {t: [] for t in tonos}
@@ -257,6 +275,21 @@ def tono_plan(fam, canal, hist, pcts, explorar, rng):
         return t, motivo, medias
     t = max(medias, key=lambda x: (medias[x], len(por_tono[x])))
     return t, f"mejor % visto medio ({medias[t]} %, {len(por_tono[t])} vídeos)", medias
+
+
+def stories_v2(rng, primeros):
+    n = rng.choice([4, 5, 5, 6])
+    esc, pl = plan_stories(rng, n, primeros)
+    primeros.add(esc[0])
+    reparto = rng.sample(ROLES, 2)
+    return {
+        "escenas": n,
+        "escenarios": esc,
+        "planos": pl,
+        "reparto": reparto,
+        "poses": rng.sample(POSES_V2, 3),
+        "nota_v2": "story3d v2: cada escena lleva su `escenario` y su `plano` en este orden (mínimo 2 escenarios y 3 planos, make.py lo exige); personajes con `rol` y poses que cuenten la historia",
+    }
 
 
 def main():
@@ -291,6 +324,7 @@ def main():
         evitar_area = set(areas_hist[-VENTANA_AREA:])
         evitar_gancho = set(ganchos_hist[-VENTANA_GANCHO:])
         seqs_evitar = [s for s in seqs_hist[-6:] if s]
+        primeros = set()  # stories: el 2.º vídeo no abre en el mismo escenario que el 1.º
         cuenta_area = {k: areas_hist.count(k) for k in AREAS[fam]}
         videos = []
         for n in range(POR_DIA):
@@ -316,6 +350,7 @@ def main():
                 "elementos3d": els3d,
                 "elementos2d": els2d,
                 **({"base": "story3d en cada escena (regla de stories); los elementos3d de arriba son 1–2 escenas de datos, siempre toon"} if fam == "stories" else {}),
+                **(stories_v2(rng, primeros) if fam == "stories" else {}),
             })
             slot += 1
         briefing["canales"][canal] = {
@@ -336,6 +371,8 @@ def main():
         for v in d["videos"]:
             tres = " ".join(f"{e['k']}/{e['camMove']}" for e in v["elementos3d"])
             print(f"  {c} #{v['n']}: {v['area']:22} gancho={v['gancho']['tipo']:13} tono={v['tono']:7}{' (explora)' if v['exploracion'] else '':10} 3D: {tres}")
+            if "escenarios" in v:
+                print(f"      escenas: {' / '.join(f'{a}+{b}' for a, b in zip(v['escenarios'], v['planos']))} · reparto: {', '.join(v['reparto'])}")
 
 
 if __name__ == "__main__":

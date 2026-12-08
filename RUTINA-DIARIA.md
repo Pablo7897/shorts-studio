@@ -7,7 +7,7 @@ Idioma para hablar con el usuario: español.
 
 ## Reglas que no se rompen
 
-- **Sube a YouTube cada vídeo terminado y revisado de esta ejecución y prográmalo en su franja (regla del usuario, 05/12/2026; sustituye a la de publicar al momento del 22/11/2026).** Cada canal tiene 2 franjas al día (paso 5): el 1.º vídeo del canal va a la franja A y el 2.º a la B, con visibilidad **Programado** → público a esa hora. No lo dejes en privado ni oculto, y no pidas confirmación. Solo se sube a su canal de YouTube: ninguna otra web. Sigue el paso 5.
+- **Sube a YouTube cada vídeo terminado y revisado de esta ejecución y publícalo al momento (regla del usuario, 08/12/2026; sustituye a la de programar en dos franjas del 05/12/2026).** En cuanto un vídeo pasa los pasos 3 y 4, se sube y se publica con visibilidad **Pública**, sin programarlo para más tarde. No lo dejes en privado ni oculto, y no pidas confirmación. Si YouTube Studio bloquea la subida por el límite diario, déjalo como `PENDIENTE DE SUBIR` con el motivo y anótalo en el resumen. Solo se sube a su canal de YouTube: ninguna otra web. Sigue el paso 5.
 - **Nunca uses ElevenLabs** (`--voz elevenlabs --gastar`). Solo la voz gratuita de Edge.
 - **GTA 6:** solo animación original del proyecto. Nada de imágenes, logos, capturas, clips ni música de Rockstar. Única excepción: los clips de campañas del paso 6 (gameplay de GTA VI con el streamer en pantalla).
   - Excepción (usuario, 02/12/2026): en los canales de GTA, de vez en cuando, una captura OFICIAL de Rockstar de `public/gta/` (descargadas de rockstargames.com/VI/media/screenshots; fuentes en `public/gta/_fuentes.txt`). Úsala cada vez que el vídeo hable de algo que tenga captura (un personaje, un lugar, una zona de Leonida) y aporte (usuario, 02/12/2026: «cada vez que se hable de algo de lo que se pueda poner imágenes y lo consideres necesario, ponlo»); máximo 3 escenas con captura por vídeo para que la animación siga siendo lo principal, siempre en una escena `motion` con `"photo": "gta/<archivo>.jpg"` (opcional `photoY`, por defecto 860) y animación encima (`title` arriba), que ya pone el crédito «Imagen/Image: Rockstar Games». Nada de tráileres, cinemáticas, logos, música ni spoilers de la historia; la imagen tiene que encajar con lo que se dice. make.py para con «ERROR de colocación» si hay más de 3, si es un canal de gym o si el archivo no existe. Si YouTube Studio muestra alguna reclamación por esa imagen, deja de usarlas y avísalo.
@@ -120,6 +120,9 @@ Alterna los temas entre ejercicio, nutrición, curiosidades y mitos.
 Una historia real de ingeniería, física o tecnología que se pueda **enseñar pasando en 3D** con el kit `story3d` (README, «Canal de micro-historias en 3D»): algo que se dilata, se dobla, se rompe, flota, se equilibra o se mueve, con un porqué físico y cifras reales.
 - Fuentes: normas técnicas (Eurocódigos, ASTM…), libros de texto, organismos oficiales, artículos o webs de ingeniería fiables. Cada cifra, con su fuente en `sources`; si algo se exagera para que se vea, etiqueta «(EXAGERADO)».
 - **No repitas entre vídeos consecutivos de stories** ni la misma atmósfera dominante ni los mismos objetos principales (si el último fue un puente con `sunset-warm`, el siguiente no lleva puente ni atardecer). Mira el `guion.json` del último antes de elegir, y que los 2 vídeos del día tampoco compartan atmósfera ni objetos principales.
+- **Variedad visual (story3d v2, 08/12/2026), obligatoria:** cada escena `story3d` lleva `"escenario"` (`exterior`: relieve, horizonte y nubes; `interior`: sala o laboratorio con pared, ventana, mesa y estantería; `blueprint`: mesa de planos oscura con cuadrícula técnica donde las piezas se ven como maqueta y se pueden desmontar con `despiece`; `macro`: a ras de suelo, con piedras y hierba delante y cámara baja para que todo parezca gigante) y `"plano"` (`general`, `detalle`, `contrapicado`, `travelling`). Cada vídeo combina **al menos 2 escenarios y 3 tipos de plano** distintos y nunca repite escenario en dos escenas seguidas; make.py lo exige. Sigue el orden que propone `out/briefing_hoy.json` (`escenarios`, `planos`, `reparto`, `poses`).
+- **Personajes que actúan:** cada `person` lleva `"rol"` (`ingeniero`: casco y chaleco reflectante; `cientifico`: bata y gafas; `piloto`: gorra, galones y corbata; `civil`: gorra y mochila) y `"poses"` que cambian con la historia (`neutral`, `pensando`, `sorprendido`, `senalando`, `caminando`, además de las de antes). Nada de muñecos quietos e idénticos: al menos un cambio de pose por escena con personajes.
+- **Modelos .glb (opcional):** `{"type": "model", "src": "models/<nombre>.glb", "height": 1.6, "fallback": "block"}` con archivos ligeros (< 2 MB, licencia que permita uso comercial) en `public/models/`. Si el archivo no existe, se dibuja la pieza de `fallback` y el render sigue.
 - Ideas que encajan con el kit: por qué los aviones tienen ventanas redondas, por qué las vías del tren se dejan con huecos, cómo flota un barco de acero, por qué los rascacielos se balancean, cómo funciona un contrapeso de ascensor.
 
 ### Reparto de formatos
@@ -282,19 +285,12 @@ Los IDs de YouTube de cada canal están en `privado/RUTINA-PRIVADA.md` (tabla «
 2. Abre `https://studio.youtube.com/channel/<ID>/videos/upload?d=ud`, localiza el `file-input` oculto y sube la copia.
 3. Escribe el título y la descripción exactos de `post.md`, con fuentes y hashtags.
 4. Marca **«No, no está creado para niños»** y pulsa Siguiente hasta llegar a Visibilidad.
-5. **Programa la publicación en la franja del vídeo** (regla del usuario, 05/12/2026): en Visibilidad elige **Programar**, pon la fecha y la hora de la tabla de franjas, comprueba la zona horaria que muestra YouTube Studio (cámbiala a la de la tabla si hace falta) y pulsa **Programar**. Si YouTube solo avisa de que aún está comprobando el contenido, sigue igualmente («Programar de todas formas» / «Publicar de todas formas»).
-
-   | Canales | Franja A (1.er vídeo) | Franja B (2.º vídeo) | Zona horaria en Studio |
-   |---|---|---|---|
-   | gym-es, gta-es, stories-es | **14:00** del día siguiente | **21:00** del día siguiente | (GMT+01:00) Madrid |
-   | gym-en, gta-en, stories-en | **12:00** del día siguiente | **19:00** del día siguiente | Hora del Este, Nueva York (= 18:00 y 01:00 en Madrid) |
-
-   «Día siguiente» = el día después de la ejecución (la rutina empieza a las 22:00). Si una franja ya ha pasado cuando subes (por ejemplo, porque la ejecución se retrasó), usa la misma franja del día después. Nunca programes dos vídeos del mismo canal a la misma hora.
-6. Copia el enlace del Short y comprueba en Contenido que aparece como **Programado** con la fecha y hora correctas.
-7. Registra cada vídeo subido (la fecha es la del **día en que se hace público**, no la de la subida):
-   - en `historial.md`, al final de su línea: ` | PUBLICADO AAAA-MM-DD <url> (programado HH:MM <zona>)`;
-   - en `post.md`, una sección `## Estado` con `PROGRAMADO AAAA-MM-DD HH:MM <zona> <url>`;
-   - en `registro/subidas_AAAA-MM-DD.txt`, una línea `<canal>/<slug> <url> programado AAAA-MM-DD HH:MM <zona>`.
+5. **Publica directamente** (regla del usuario, 08/12/2026; sustituye a las franjas del 05/12/2026): en Visibilidad elige **Pública** y pulsa **Publicar**. No programes fecha ni hora. Si YouTube solo avisa de que aún está comprobando el contenido, sigue igualmente («Publicar de todas formas»). Si aparece «Límite diario de subida alcanzado», para con ese canal: deja el vídeo como `PENDIENTE DE SUBIR (límite diario <canal> AAAA-MM-DD HH:MM)` y sigue con los demás canales.
+6. Copia el enlace del Short y comprueba en Contenido que aparece como **Público**.
+7. Registra cada vídeo subido (la fecha es la de hoy: se publica al subir):
+   - en `historial.md`, al final de su línea: ` | PUBLICADO AAAA-MM-DD <url>` (la fecha de hoy);
+   - en `post.md`, una sección `## Estado` con `PUBLICADO AAAA-MM-DD HH:MM <url>`;
+   - en `registro/subidas_AAAA-MM-DD.txt`, una línea `<canal>/<slug> <url> publicado AAAA-MM-DD HH:MM`.
 
 **Subidas: a 2 por canal y día son hasta 12 al día.** Se suben todas desde YouTube Studio con Claude in Chrome (no se usa la API, así que no gastan cuota de Google Cloud), pero YouTube pone un **límite diario de subida por canal** (Gym Science lo alcanzó el 05/12/2026 a las 11:27). Si salta, deja los vídeos de ese canal como `PENDIENTE DE SUBIR` y sigue con los demás canales.
 

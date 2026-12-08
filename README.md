@@ -270,6 +270,20 @@ Los nombres de canal de `channels/*.json` son provisionales hasta la Fase 2.
 - **Guion:** cada frase describe lo que se ve pasar en 3D; las cifras, con fuente en `sources`. Si algo se exagera para que se vea (una dilatación de milímetros), pon la etiqueta «(EXAGERADO)».
 - **make.py** para con «ERROR de colocación» si: hay menos de 4 o más de 6 escenas; una escena no es `motion` con un único elemento 3D; un 3D que no sea `story3d` va sin `"look": "toon"`; hay `peek`, `actor` u otros elementos 2D; un objeto, una cara, una pose, un accesorio, un `sky`, una `atmosphere` o un `sfx` no existen; hay un `sun` con una atmósfera que no sea `day-sky` o `sunset-warm` (p. ej. `night-sky`); **la franja que barre un vehículo (`car`, `train`, `plane`) o un `block` con `move` cruza a un muñeco o pasa a menos de 0,25 de él** (se comprueba en el plano del suelo con la huella de cada pieza y su escala; un avión que vuela por encima no cuenta); un `sfx` pasa de volumen 0,35; una etiqueta sin cifras ni símbolos (°, %, ×, =, +) repite palabras de la locución; una etiqueta no tiene `text` y `pos`; falta `cam`; o se usa `story3d` en gym o GTA. Avisa si el vídeo se sale de 45–55 s.
 
+### story3d v2: escenarios, planos, personajes y modelos (08/12/2026)
+
+Para que los vídeos de stories no parezcan todos iguales (mismo suelo vacío, muñecos quietos, cámara frontal), sin perder el estilo toon ni la velocidad de render en CPU:
+
+| Campo (en el `story3d`) | Valores | Qué hace |
+|---|---|---|
+| `escenario` | `exterior`, `interior`, `blueprint`, `macro` | Decorado alrededor de la historia (`src/scenes3d/StorySets.tsx`), con su atmósfera y suelo por defecto: `exterior` = colinas en el horizonte, árboles toon y nubes que se mueven (`day-sky`, césped); `interior` = rincón de laboratorio u oficina con pared, ventana, pared lateral parcial, mesa con monitor, estantería y lámpara (`lab-clean`, losas); `blueprint` = mesa de planos azul oscuro con cuadrícula técnica, marco, cajetín, planos enrollados y escuadra (`studio-dark`); `macro` = piedras y briznas de hierba delante y cámara a ras de suelo (`sunset-warm`, arena). El centro (\|x\|, \|z\| < 4) queda libre para la historia. |
+| `plano` | `general`, `detalle`, `contrapicado`, `travelling` | Tipo de plano sobre las claves de `cam` (`src/scenes3d/storyV2.ts`): `general` = 1,3 × distancia y más alto; `detalle` = 0,62 × distancia y lente más cerrada; `contrapicado` = ojo a 0,45 del suelo mirando hacia arriba; `travelling` = la cámara se desliza de lado durante la escena (objetivo x −0,8 → +0,8, giro ±14°). `macro` pone además el ojo a 0,18 del suelo. make.py usa las mismas fórmulas para comprobar que ningún muñeco queda cortado. |
+| `despiece` | `[{at, v: 0..1}]` | Las piezas se separan hacia arriba como una maqueta desmontable (pensado para `blueprint`); las personas, flechas y soles no se mueven. |
+
+- **`person`**: `rol` = `ingeniero` (casco y chaleco reflectante), `cientifico` (bata y gafas), `piloto` (gorra, galones y corbata) o `civil` (gorra y mochila); pone el `gear` si no se da. Poses nuevas `neutral`, `pensando` (cara concentrada y cabeza ladeada), `sorprendido` (brazos arriba y cara de sorpresa), `senalando` y `caminando` (anda sin moverse del sitio), además de las de antes. Siempre vivos: balanceo, cabeza que se mueve y un saltito en cada cambio de pose.
+- **`model`**: `{"type": "model", "src": "models/<nombre>.glb", "height": 1.6, "fallback": "block"}`. Carga un `.glb` ligero de `public/models/` con `GLTFLoader` (`src/scenes3d/StoryModel.tsx`, con `delayRender`), lo centra, lo apoya en el suelo y lo escala a `height`. Si el archivo falta o está roto, dibuja la pieza de `fallback` (`block`, `pier`, `car`, `train`, `plane` o `none`). `public/` no se sube a git: los modelos solo con licencia de uso comercial (CC0 o CC-BY con crédito en el post.md).
+- **Reglas (make.py):** cada `story3d` necesita `escenario` y `plano` válidos, y cada vídeo combina **al menos 2 escenarios y 3 tipos de plano**. El briefing (`tools/preparar_briefing.py`) propone el orden de escenarios y planos, el reparto y las poses de cada vídeo de stories.
+
 ### Elemento `story3d` (`src/scenes3d/StoryProps.tsx`)
 
 Siempre en toon (lo fuerza el elemento) y a pantalla completa (`y` 960, `h` 1920). Todo con `spring()`/`interpolate()`, sin `useFrame`.
@@ -314,7 +328,7 @@ La tarea programada "Shorts Studio: vídeos del día" sigue [RUTINA-DIARIA.md](R
 2. Escribe los guiones: **2 vídeos por canal** (regla del usuario, 05/12/2026) en gym-es, gym-en, gta-es, gta-en, stories-es y stories-en, con tema, ángulo, formato, escenarios y (en stories) atmósfera distintos entre los 2 del mismo canal.
 3. Renderiza los vídeos con la voz gratuita.
 4. Prepara los textos para publicar.
-5. Los sube con Claude in Chrome en YouTube Studio y los **programa en dos franjas del día siguiente**: canales en español a las 14:00 y 21:00 (Madrid); canales en inglés a las 12:00 y 19:00 (hora del Este de EE. UU. = 18:00 y 01:00 en Madrid).
+5. Los sube con Claude in Chrome en YouTube Studio y los **publica al momento** (desde el 08/12/2026; antes se programaban en dos franjas del día siguiente). Si YouTube bloquea por el límite diario, quedan como `PENDIENTE DE SUBIR`.
 6. Deja el resumen en `out/pendientes/AAAA-MM-DD.md`.
 
 Cada vídeo hecho se apunta en [historial.md](historial.md) para no repetir temas.
