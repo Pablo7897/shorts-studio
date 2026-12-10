@@ -11,7 +11,7 @@ import {Channel, SceneData} from './types';
  * - Avatar 800x800 (YouTube crops it to a circle)
  * - Banner 2560x1440 (only the centre 1546x423 is visible on every device)
  */
-// art (06/12/2026, channels without mascot: stories-es / stories-en): stills rendered with the story3d engine
+// art (06/12/2026, channels without mascot): stills rendered with the 3D engine
 // (tools/brand.py renders them first). avatar = one 1080x1920 frame, panels = 3 frames side by side in the banner
 export type BrandArt = {avatar: string; panels: string[]; avatarY?: number};
 export type BrandProps = {channel: Channel; title: string; tagline: string; env?: string; pose?: string; art?: BrandArt};

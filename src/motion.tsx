@@ -11,7 +11,6 @@ import {Flow3D} from './scenes3d/Flow3D';
 import {Scale3D} from './scenes3d/Scale3D';
 import {Layers3D} from './scenes3d/Layers3D';
 import {Gauge3D} from './scenes3d/Gauge3D';
-import {Story3D} from './scenes3d/StoryProps';
 
 /*
  * "motion": an animated infographic scene WITHOUT characters, in the channel's colours.
@@ -1112,7 +1111,7 @@ const Form: React.FC<{e: Show}> = ({e}) => {
 	);
 };
 
-const EL: Record<string, React.FC<{e: Show}>> = {flow3d: Flow3D, scale3d: Scale3D, layers3d: Layers3D, gauge3d: Gauge3D, story3d: Story3D, gta3d: Gta3D, muscle3d: Muscle3D, bars3d: Bars3D, spin3d: Spin3D, map3d: Map3D, muscle: Muscle, flow: Flow, form: Form, trial: Trial, title: Title, count: Count, rain: Rain, burst: Burst, ring: Ring, versus: Versus, chart: Chart, timeline: Timeline, stamp: Stamp, flash: Flash, ticker: Ticker, cards: Cards, meter: Meter, peek: Peek, icon: Icon};
+const EL: Record<string, React.FC<{e: Show}>> = {flow3d: Flow3D, scale3d: Scale3D, layers3d: Layers3D, gauge3d: Gauge3D, gta3d: Gta3D, muscle3d: Muscle3D, bars3d: Bars3D, spin3d: Spin3D, map3d: Map3D, muscle: Muscle, flow: Flow, form: Form, trial: Trial, title: Title, count: Count, rain: Rain, burst: Burst, ring: Ring, versus: Versus, chart: Chart, timeline: Timeline, stamp: Stamp, flash: Flash, ticker: Ticker, cards: Cards, meter: Meter, peek: Peek, icon: Icon};
 
 export const MotionView: React.FC<{s: Show}> = ({s}) => {
 	const frame = useCurrentFrame();

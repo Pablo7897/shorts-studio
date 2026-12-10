@@ -22,7 +22,7 @@ Idioma para hablar con el usuario: español.
 
 ## Cuántos vídeos
 
-**2 vídeos por canal y ejecución en todos los canales (regla del usuario, 05/12/2026).** Sustituye a la tabla anterior (GTA bajaba a 1 desde el 11/12 y stories-es iba a 1 cada 2 días).
+**2 vídeos por canal y ejecución en todos los canales (regla del usuario, 05/12/2026).** Sustituye a la tabla anterior (GTA bajaba a 1 desde el 11/12).
 
 | Canal | Vídeos por ejecución | Estado |
 |---|---|---|
@@ -30,15 +30,8 @@ Idioma para hablar con el usuario: español.
 | gym-en | 2 (mismos temas que gym-es, adaptados) | activo |
 | gta-es | 2 | activo |
 | gta-en | 2 (mismos temas que gta-es, adaptados) | activo |
-| stories-es | 2 | activo (ver nota de stories abajo) |
-| stories-en | 2 (mismas historias que stories-es, adaptadas) | activo (canal creado el 05/12/2026, ver abajo) |
 
-**Los 2 vídeos de un mismo canal y día son distintos en todo:** tema, ángulo, formato, escenarios (`env`) y, en stories, atmósfera (`atmosphere`) y objetos principales. En gym, de áreas distintas (por ejemplo, uno de entrenamiento y otro de nutrición o descanso), cada uno con su estudio verificado. En GTA, dos noticias o ángulos distintos. Tampoco repiten nada del último vídeo del canal. Si no hay material verificable para los dos, haz uno y explícalo en el resumen: mejor uno menos que uno falso.
-
-**Pausa de stories terminada el 2026-12-06.** Ese día se subieron y programaron los pendientes: stories-en `002-corner-that-broke-jets` (06/12 12:00 Nueva York) y `003-pisa-saved-by-digging` (06/12 19:00 Nueva York); stories-es `001-puente-que-crece` (06/12 21:00 Madrid) y `002-esquina-que-tumbo-aviones` (07/12 14:00 Madrid). Al intentar el tercero, Historias en 3D dio «Límite diario de subida alcanzado» (verificación por teléfono o esperar 24 h).
-- **Desde la ejecución del 07/12/2026:** 2 vídeos nuevos al día en cada canal de stories. `003-torre-que-salvaron-quitando` se subió el 07/12/2026 (programado 07/12 21:00 Madrid, https://youtube.com/shorts/yHa-f00KjUY), así que ya no hay pendientes de stories-es.
-- Si YouTube vuelve a decir «Límite diario de subida alcanzado» o pide verificación, no la hagas: deja los vídeos de stories como `PENDIENTE DE SUBIR`, no hagas más vídeos nuevos de ese canal hasta que se suban y avisa en el resumen.
-- **stories-en ya tiene canal (creado el 05/12/2026): Stories in 3D.** 2 vídeos al día, que son las mismas historias de stories-es reescritas para EE. UU. (voz en-GB-RyanNeural del canal, unidades imperiales entre paréntesis si ayudan). Al ser un canal nuevo, puede pedir la misma verificación por teléfono que Historias en 3D: no la hagas, deja los vídeos `PENDIENTE DE SUBIR` y avisa. La rutina nunca crea canales.
+**Los 2 vídeos de un mismo canal y día son distintos en todo:** tema, ángulo, formato, y escenarios (`env`). En gym, de áreas distintas (por ejemplo, uno de entrenamiento y otro de nutrición o descanso), cada uno con su estudio verificado. En GTA, dos noticias o ángulos distintos. Tampoco repiten nada del último vídeo del canal. Si no hay material verificable para los dos, haz uno y explícalo en el resumen: mejor uno menos que uno falso.
 
 **Cada ejecución hace la cantidad completa (regla del usuario, 26/11/2026)**, aunque ese día ya se haya ejecutado la tarea y haya vídeos de hoy en `historial.md`. No des el día por hecho: haz vídeos nuevos con temas distintos a los ya publicados. Si ya existe `out/pendientes/AAAA-MM-DD.md`, añade una sección nueva sin borrar nada. Lo mismo vale para el paso 6: cada ejecución de la tarea de las 13:00 hace hasta 5 clips nuevos.
 
@@ -53,7 +46,7 @@ El proyecto es un **repositorio git PÚBLICO**. Al empezar, antes que nada:
    - `area`: área temática de cada uno de los 2 vídeos del canal (distinta de los últimos 4 vídeos y entre los 2 de hoy). Elige el tema del Paso 1 dentro de esa área.
    - `gancho.tipo` / `gancho.como`: tipo de gancho de la primera frase (distinto de los 2 últimos y entre los 2 de hoy).
    - `tono` (`humor` / `mixto` / `estudio`): el de mejor % visto medio; si `exploracion` es `true` (1 de cada 4 vídeos), el tono con menos datos, para seguir aprendiendo.
-   - `elementos3d` (con su `camMove`) y `elementos2d`: combinación visual propuesta, sin repetir la secuencia 3D de los vídeos recientes ni la del otro vídeo del día. Incluye los 3D de datos nuevos (`flow3d`, `scale3d`, `layers3d`, `gauge3d`). En stories, `base` recuerda que cada escena sigue llevando `story3d`.
+   - `elementos3d` (con su `camMove`) y `elementos2d`: combinación visual propuesta, sin repetir la secuencia 3D de los vídeos recientes ni la del otro vídeo del día. Incluye los 3D de datos nuevos (`flow3d`, `scale3d`, `layers3d`, `gauge3d`).
    Síguelo salvo que el tema verificado no encaje (por ejemplo, no hay ningún dato real para un `gauge3d`): entonces cambia solo lo necesario y anótalo en el resumen. Las reglas de este archivo y las comprobaciones de `make.py` siguen mandando.
 
 ## Paso 0 · Mirar lo que ya se ha subido (regla del usuario, 24/11/2026)
@@ -116,15 +109,6 @@ Elige un mito o una curiosidad de entrenamiento, nutrición o fisiología con un
 
 Alterna los temas entre ejercicio, nutrición, curiosidades y mitos.
 
-### Stories (stories-es, micro-historias de ingeniería y física en 3D)
-Una historia real de ingeniería, física o tecnología que se pueda **enseñar pasando en 3D** con el kit `story3d` (README, «Canal de micro-historias en 3D»): algo que se dilata, se dobla, se rompe, flota, se equilibra o se mueve, con un porqué físico y cifras reales.
-- Fuentes: normas técnicas (Eurocódigos, ASTM…), libros de texto, organismos oficiales, artículos o webs de ingeniería fiables. Cada cifra, con su fuente en `sources`; si algo se exagera para que se vea, etiqueta «(EXAGERADO)».
-- **No repitas entre vídeos consecutivos de stories** ni la misma atmósfera dominante ni los mismos objetos principales (si el último fue un puente con `sunset-warm`, el siguiente no lleva puente ni atardecer). Mira el `guion.json` del último antes de elegir, y que los 2 vídeos del día tampoco compartan atmósfera ni objetos principales.
-- **Variedad visual (story3d v2, 08/12/2026), obligatoria:** cada escena `story3d` lleva `"escenario"` (`exterior`: relieve, horizonte y nubes; `interior`: sala o laboratorio con pared, ventana, mesa y estantería; `blueprint`: mesa de planos oscura con cuadrícula técnica donde las piezas se ven como maqueta y se pueden desmontar con `despiece`; `macro`: a ras de suelo, con piedras y hierba delante y cámara baja para que todo parezca gigante) y `"plano"` (`general`, `detalle`, `contrapicado`, `travelling`). Cada vídeo combina **al menos 2 escenarios y 3 tipos de plano** distintos y nunca repite escenario en dos escenas seguidas; make.py lo exige. Sigue el orden que propone `out/briefing_hoy.json` (`escenarios`, `planos`, `reparto`, `poses`).
-- **Personajes que actúan:** cada `person` lleva `"rol"` (`ingeniero`: casco y chaleco reflectante; `cientifico`: bata y gafas; `piloto`: gorra, galones y corbata; `civil`: gorra y mochila) y `"poses"` que cambian con la historia (`neutral`, `pensando`, `sorprendido`, `senalando`, `caminando`, además de las de antes). Nada de muñecos quietos e idénticos: al menos un cambio de pose por escena con personajes.
-- **Modelos .glb (opcional):** `{"type": "model", "src": "models/<nombre>.glb", "height": 1.6, "fallback": "block"}` con archivos ligeros (< 2 MB, licencia que permita uso comercial) en `public/models/`. Si el archivo no existe, se dibuja la pieza de `fallback` y el render sigue.
-- Ideas que encajan con el kit: por qué los aviones tienen ventanas redondas, por qué las vías del tren se dejan con huecos, cómo flota un barco de acero, por qué los rascacielos se balancean, cómo funciona un contrapeso de ascensor.
-
 ### Reparto de formatos
 Mira los últimos 10 vídeos de cada canal en `historial.md` y mantén aproximadamente:
 - **60 % `historia`**: "Imagina que…", con personajes en lugares que cambian;
@@ -134,20 +118,6 @@ Mira los últimos 10 vídeos de cada canal en `historial.md` y mantén aproximad
 Ponlo en el campo `"format"` del guion, y el tono elegido en el paso 0 en `"tone"` (`humor`, `mixto` o `estudio`). Este reparto es orientativo: ajústalo con lo que diga `Rendimiento de vídeos.md`.
 
 ## Paso 2 · Escribir los guiones
-
-**stories-es tiene sus propias reglas** (README, «Canal de micro-historias en 3D»), y make.py las comprueba todas con «ERROR de colocación»: 4–6 escenas `motion`, cada una con **un** `story3d`, de 45 a 55 s en total, sin mascota 2D, sin `"style": "visual"` (no hace falta: todo es 3D toon). Reglas globales del motor v2 (05/12/2026):
-- **Gancho:** los 3 primeros segundos abren con un conflicto o una paradoja visual que el 3D ya enseña («Este puente crece medio metro cada verano… y no se rompe»), nunca con un dato neutro («Este puente mide X»).
-- **Atmósfera** (`atmosphere`): `day-sky`, `sunset-warm`, `night-sky`, `lab-clean` o `studio-dark`, con fundidos si cambia la temperatura. Con un `sun`, solo `day-sky` o `sunset-warm`. Varía entre escenas y entre vídeos.
-- **Contraste (regla del usuario, 05/12/2026):** si el objeto principal es claro (avión blanco, piedra o chapa pálidas), el fondo va oscuro: `studio-dark` en vez de `lab-clean`. Usa también `texture` en las piezas (`stone`, `metal`, `concrete`, `soil`, `lead`…; README, «Texturas») para que se vean más reales.
-- **Etiquetas** (`labels`, en píldora): solo cifras, unidades o un concepto corto que no se diga en voz; nunca palabras de los subtítulos. El gestor ya evita que dos etiquetas se crucen y, desde el 06/12/2026, aparta la etiqueta (más arriba, más abajo o a un lado) si una flecha de fuerza la cruzaría: aun así, pon las flechas y las etiquetas en sitios distintos desde el principio.
-- **Encuadre (regla del usuario, 06/12/2026):**
-  - **Ningún personaje cortado:** cada `person` tiene que verse entero dentro del encuadre vertical, lejos de los bordes (en la práctica, a |x| ≤ 1,2 del `target` de la cámara, o con la cámara más abierta). make.py proyecta el muñeco con la cámara de cada escena y para con «ERROR de colocación» si queda medio cortado por un lado o si nunca entra en cuadro.
-  - **Vehículos largos enteros:** el motor aleja la cámara lo justo para que un `plane` o un `train` quepa entero de lado a lado. Para un primer plano a propósito (las ventanillas llenando la pantalla), pon `"fit": false` en ese objeto. El fuselaje del avión usa la textura lisa `skin` (sin costuras ni bandas).
-  - **Sol:** el motor lo baja si sus rayos llegan a la barra superior o a la barra de progreso; ponlo de todas formas bajo (`pos` y 4–5 con la cámara normal).
-- **Sin choques:** un vehículo (`car`, `train`, `plane`) o un bloque que se mueve nunca cruza a un muñeco ni pasa a menos de 0,25 de él; llévalo por otro carril (el más lejano a la cámara) y páralo antes.
-- **Termómetro** (`thermo`): con `temperature` en °C para que la columna roja suba y baje con la historia.
-- **SFX** (`sfx`): suaves, bajo la voz: `boom` cuando algo se dobla o se rompe, `tick` en cambios de temperatura o encajes, `pop` al salir una cifra.
-- Ejemplo completo: `videos/stories-es/001-puente-que-crece/guion.json`. Voz: la del canal (es-MX-JorgeNeural), `tone` normalmente `estudio`, `format` `historia`.
 
 1. Carpeta nueva: `videos/<canal>/<NNN>-<slug>/guion.json`.
    - `NNN` es el siguiente número del canal, con 3 cifras.
@@ -240,7 +210,7 @@ Para cada vídeo, desde la carpeta del proyecto:
 python tools/make.py videos/<canal>/<NNN>-<slug> --stills
 ```
 
-1. Lee la duración que imprime. Si queda fuera de 30–40 s (45–55 s en stories-es), ajusta el texto.
+1. Lee la duración que imprime. Si queda fuera de 30–40 s, ajusta el texto.
 2. **Mira la imagen** `out/<canal>/<NNN>-<slug>/fotogramas.png` con la herramienta Read y comprueba:
    - textos cortados;
    - carteles que tapan caras o subtítulos;
@@ -266,7 +236,6 @@ Junto a cada mp4, crea `out/<canal>/<NNN>-<slug>/post.md`, en el idioma del cana
 - **Descripción:** 2–3 frases y las **fuentes**:
   - Gym: la cita completa del estudio y su DOI.
   - GTA: los enlaces a las noticias.
-  - Stories: las fuentes técnicas (norma y apartado, libro u organismo) y el cálculo con las cifras del vídeo; si algo está exagerado, dilo. Ejemplo: `out/stories-es/001-puente-que-crece/post.md`.
 - **Hashtags:** 3–5 (#Shorts y temáticos).
 - **Comentario fijado:** una pregunta que invite a responder.
 - **Portada:** el segundo exacto del vídeo que mejor funciona como miniatura.
@@ -292,9 +261,8 @@ Los IDs de YouTube de cada canal están en `privado/RUTINA-PRIVADA.md` (tabla «
    - en `post.md`, una sección `## Estado` con `PUBLICADO AAAA-MM-DD HH:MM <url>`;
    - en `registro/subidas_AAAA-MM-DD.txt`, una línea `<canal>/<slug> <url> publicado AAAA-MM-DD HH:MM`.
 
-**Subidas: a 2 por canal y día son hasta 12 al día.** Se suben todas desde YouTube Studio con Claude in Chrome (no se usa la API, así que no gastan cuota de Google Cloud), pero YouTube pone un **límite diario de subida por canal** (Gym Science lo alcanzó el 05/12/2026 a las 11:27). Si salta, deja los vídeos de ese canal como `PENDIENTE DE SUBIR` y sigue con los demás canales.
+**Subidas: a 2 por canal y día son hasta 8 al día.** Se suben todas desde YouTube Studio con Claude in Chrome (no se usa la API, así que no gastan cuota de Google Cloud), pero YouTube pone un **límite diario de subida por canal** (Gym Science lo alcanzó el 05/12/2026 a las 11:27). Si salta, deja los vídeos de ese canal como `PENDIENTE DE SUBIR` y sigue con los demás canales.
 
-**stories-es es un canal nuevo (creado el 05/12/2026):** si YouTube Studio dice «Límite diario de subida alcanzado» y pide una verificación, es una verificación de la cuenta: no la hagas (la hace el usuario). Deja el vídeo como `PENDIENTE DE SUBIR` y súbelo en la siguiente ejecución, antes que el vídeo nuevo, si ya se puede (ver «Cuántos vídeos»). Pasó con `001-puente-que-crece` el 05/12/2026 y con `003-torre-que-salvaron-quitando` el 06/12/2026 (al tercer vídeo del día).
 
 **Cuándo no publicar:** si falta una verificación de datos, YouTube muestra un aviso real de derechos de autor o restricción, se alcanza el límite diario, Chrome no está conectado o la sesión está cerrada. En esos casos no insistas ni busques atajos: deja el vídeo sin publicar, anota `PENDIENTE DE SUBIR: <motivo>` en `historial.md` y avisa en el resumen. No introduzcas contraseñas ni números de teléfono.
 

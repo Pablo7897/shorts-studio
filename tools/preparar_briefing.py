@@ -34,7 +34,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ESTADO = os.environ.get("SS_ESTADO") or os.path.join(os.path.dirname(ROOT), "centro_control", "data", "estado.json")
 OUT = os.path.join(ROOT, "out", "briefing_hoy.json")
 
-ACTIVOS = ["gym-es", "gym-en", "gta-es", "gta-en", "stories-es", "stories-en"]
+ACTIVOS = ["gym-es", "gym-en", "gta-es", "gta-en"]
 POR_DIA = 2
 HISTORIA = 30  # guiones que se leen por canal
 VENTANA_AREA = 4  # el área no se repite con los últimos 4 vídeos
@@ -42,12 +42,8 @@ VENTANA_GANCHO = 2
 EXPLORA_CADA = 4  # 1 de cada 4 vídeos explora tono
 
 NUEVOS_3D = ["flow3d", "scale3d", "layers3d", "gauge3d"]
-THREE_D = ["bars3d", "spin3d", "map3d", "muscle3d", "gta3d", "story3d"] + NUEVOS_3D
+THREE_D = ["bars3d", "spin3d", "map3d", "muscle3d", "gta3d"] + NUEVOS_3D
 CAM_MOVES = ["zoom-in", "top-down", "orbit", "sweep"]
-ESCENARIOS = ["exterior", "interior", "blueprint", "macro"]  # story3d v2 (08/12/2026)
-PLANOS = ["general", "detalle", "contrapicado", "travelling"]
-POSES_V2 = ["neutral", "pensando", "sorprendido", "senalando", "caminando"]
-ROLES = ["ingeniero", "cientifico", "piloto", "civil"]
 MOTION_2D = ["trial", "rain", "chart", "ring", "versus", "count", "stamp", "timeline", "cards", "meter", "ticker", "flow", "form"]
 
 
@@ -78,17 +74,6 @@ AREAS = {
         "plataformas-tecnologia": "playstation pc xbox servidor caida consola server down console platform",
         "cultura-mundo": "biblioteca francia ciudad real miami vice mapa library france city real map culture",
     },
-    "stories": {
-        "puentes": "puente bridge",
-        "aviacion": "avion aviones vuelo cabina jet plane aircraft flight",
-        "agua-presas": "presa agua rio dam water river canal",
-        "edificios-torres": "torre edificio rascacielos tower building skyscraper",
-        "barcos-mar": "barco buque mar flota ship boat sea float",
-        "materiales": "acero hormigon vidrio metal steel concrete glass material",
-        "desastres-fallos": "derrumbe rompio colapso accidente fallo collapse broke failure accident disaster",
-        "trenes-carreteras": "tren tunel carretera via train tunnel road rail",
-        "energia": "energia electricidad central nuclear viento solar energy power nuclear wind solar",
-    },
 }
 
 GANCHOS = {
@@ -104,15 +89,13 @@ GANCHOS = {
 GANCHOS_FAMILIA = {
     "gym": ["pregunta", "cifra", "paradoja", "imagina", "mito", "reto", "antes-despues"],
     "gta": ["pregunta", "cifra", "paradoja", "mito", "reto", "secreto"],
-    "stories": ["paradoja", "cifra", "pregunta", "imagina", "secreto", "antes-despues"],
 }
-TONOS = {"gym": ["humor", "mixto", "estudio"], "gta": ["humor", "mixto", "estudio"], "stories": ["estudio", "mixto"]}
+TONOS = {"gym": ["humor", "mixto", "estudio"], "gta": ["humor", "mixto", "estudio"]}
 
-# 3D disponibles por familia (los 4 nuevos en todas). En stories cada escena lleva su 3D: story3d + 1–2 de datos.
+# 3D disponibles por familia (los 4 nuevos en todas).
 TRES_D = {
     "gym": ["bars3d", "spin3d", "muscle3d"] + NUEVOS_3D,
     "gta": ["bars3d", "spin3d", "map3d", "gta3d", "flow3d", "scale3d", "gauge3d"],
-    "stories": NUEVOS_3D,
 }
 PARA_QUE = {
     "flow3d": "un recorrido o flujo (sangre, energía, dinero, jugadores entrando)",
@@ -124,7 +107,6 @@ PARA_QUE = {
     "muscle3d": "el músculo que trabaja",
     "map3d": "un lugar del mapa",
     "gta3d": "una escena de ciudad",
-    "story3d": "la escena 3D de la historia",
 }
 
 
@@ -229,7 +211,7 @@ def plan_visual(rng, fam, usados_3d, seqs_evitar):
     """Elementos 3D + camMove y 2D. Prima los 3D poco usados (sobre todo los 4 nuevos)."""
     pool = TRES_D[fam]
     pesos = {k: 1.0 / (1 + usados_3d.get(k, 0)) * (2.0 if k in NUEVOS_3D else 1.0) for k in pool}
-    n3d = rng.choice([1, 2]) if fam == "stories" else rng.choice([2, 3])  # stories: acentos de datos sobre story3d
+    n3d = rng.choice([2, 3])
     for _ in range(60):
         els, cams = [], []
         for _i in range(n3d):
@@ -241,22 +223,8 @@ def plan_visual(rng, fam, usados_3d, seqs_evitar):
         seq = list(zip(els, cams))
         if seq not in seqs_evitar and [e for e, _ in seq] not in [[e for e, _ in s] for s in seqs_evitar]:
             break
-    dos_d = rng.sample(MOTION_2D, 3 if fam != "stories" else 2)
+    dos_d = rng.sample(MOTION_2D, 3)
     return [{"k": k, "camMove": c, "para": PARA_QUE.get(k, "")} for k, c in seq], dos_d, seq
-
-
-def plan_stories(rng, n_escenas, evitar_primero):
-    """escenario y plano por escena: >= 2 escenarios (nunca el mismo dos escenas seguidas) y >= 3 planos distintos"""
-    for _ in range(80):
-        esc = []
-        for i in range(n_escenas):
-            esc.append(elige(rng, ESCENARIOS, set(esc[-1:]) | (evitar_primero if i == 0 else set())))
-        pl = []
-        for i in range(n_escenas):
-            pl.append(elige(rng, PLANOS, set(pl[-1:])))
-        if len(set(esc)) >= 2 and len(set(pl)) >= 3:
-            break
-    return esc, pl
 
 
 def tono_plan(fam, canal, hist, pcts, explorar, rng):
@@ -275,21 +243,6 @@ def tono_plan(fam, canal, hist, pcts, explorar, rng):
         return t, motivo, medias
     t = max(medias, key=lambda x: (medias[x], len(por_tono[x])))
     return t, f"mejor % visto medio ({medias[t]} %, {len(por_tono[t])} vídeos)", medias
-
-
-def stories_v2(rng, primeros):
-    n = rng.choice([4, 5, 5, 6])
-    esc, pl = plan_stories(rng, n, primeros)
-    primeros.add(esc[0])
-    reparto = rng.sample(ROLES, 2)
-    return {
-        "escenas": n,
-        "escenarios": esc,
-        "planos": pl,
-        "reparto": reparto,
-        "poses": rng.sample(POSES_V2, 3),
-        "nota_v2": "story3d v2: cada escena lleva su `escenario` y su `plano` en este orden (mínimo 2 escenarios y 3 planos, make.py lo exige); personajes con `rol` y poses que cuenten la historia",
-    }
 
 
 def main():
@@ -324,7 +277,6 @@ def main():
         evitar_area = set(areas_hist[-VENTANA_AREA:])
         evitar_gancho = set(ganchos_hist[-VENTANA_GANCHO:])
         seqs_evitar = [s for s in seqs_hist[-6:] if s]
-        primeros = set()  # stories: el 2.º vídeo no abre en el mismo escenario que el 1.º
         cuenta_area = {k: areas_hist.count(k) for k in AREAS[fam]}
         videos = []
         for n in range(POR_DIA):
@@ -349,8 +301,6 @@ def main():
                 "tono_motivo": motivo,
                 "elementos3d": els3d,
                 "elementos2d": els2d,
-                **({"base": "story3d en cada escena (regla de stories); los elementos3d de arriba son 1–2 escenas de datos, siempre toon"} if fam == "stories" else {}),
-                **(stories_v2(rng, primeros) if fam == "stories" else {}),
             })
             slot += 1
         briefing["canales"][canal] = {
@@ -371,8 +321,6 @@ def main():
         for v in d["videos"]:
             tres = " ".join(f"{e['k']}/{e['camMove']}" for e in v["elementos3d"])
             print(f"  {c} #{v['n']}: {v['area']:22} gancho={v['gancho']['tipo']:13} tono={v['tono']:7}{' (explora)' if v['exploracion'] else '':10} 3D: {tres}")
-            if "escenarios" in v:
-                print(f"      escenas: {' / '.join(f'{a}+{b}' for a, b in zip(v['escenarios'], v['planos']))} · reparto: {', '.join(v['reparto'])}")
 
 
 if __name__ == "__main__":

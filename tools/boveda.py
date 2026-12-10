@@ -11,7 +11,7 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the vault sits next to the projects folder; another place with the SS_BOVEDA environment variable
 VAULT = os.environ.get("SS_BOVEDA") or os.path.join(os.path.dirname(os.path.dirname(ROOT)), "Boveda Proyectos")
-NAMES = {"gym-es": "Ciencia del Gym", "gym-en": "Gym Science", "gta-es": "Ciudad Secreta", "gta-en": "Secret City", "stories-es": "Historias en 3D", "stories-en": "Stories in 3D"}
+NAMES = {"gym-es": "Ciencia del Gym", "gym-en": "Gym Science", "gta-es": "Ciudad Secreta", "gta-en": "Secret City"}
 START, END = "<!-- AUTO: rutina diaria -->", "<!-- /AUTO -->"
 
 

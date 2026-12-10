@@ -111,7 +111,7 @@ def sync():
 
 
 
-THREE_D = ("bars3d", "spin3d", "map3d", "muscle3d", "gta3d", "story3d", "flow3d", "scale3d", "layers3d", "gauge3d")
+THREE_D = ("bars3d", "spin3d", "map3d", "muscle3d", "gta3d", "flow3d", "scale3d", "layers3d", "gauge3d")
 # 07/12/2026: 4 elementos de datos 3D toon (src/scenes3d/Flow3D, Scale3D, Layers3D, Gauge3D), siempre cel-shaded
 DATA3D = ("flow3d", "scale3d", "layers3d", "gauge3d")
 FLOW_PATHS = {"pipe", "rise", "zigzag", "loop"}
@@ -168,300 +168,6 @@ def check_data3d(i, e):
                 if not (2 <= len(zs) <= 6 and len(tos) == len(zs) and all(_num(x) for x in tos) and tos == sorted(tos) and tos[-1] <= hi):
                     errs.append(f"escena {i}: gauge3d \"zones\": de 2 a 6 zonas con \"to\" numérico, en orden y ≤ max")
     return errs
-# story3d kit (src/scenes3d/StoryProps.tsx, 05/12/2026)
-STORY_TYPES = {"person", "block", "deck", "pier", "joint", "arrow", "balance", "ruler", "sun", "thermo", "car", "train", "plane", "model"}
-STORY_GEAR = {"none", "helmet", "coat", "pilot"}
-STORY_FACES = {"happy", "surprised", "worried", "focused"}
-STORY_POSES = {"idle", "point", "raise", "cheer", "think", "shrug", "hold", "neutral", "pensando", "sorprendido", "senalando", "caminando"}
-# story3d v2 (08/12/2026): escenarios, planos y roles (src/scenes3d/storyV2.ts, StorySets.tsx, StoryProps.tsx)
-STORY_ESCENARIOS = {"exterior", "interior", "blueprint", "macro"}
-STORY_PLANOS = {"general", "detalle", "contrapicado", "travelling"}
-STORY_ROLES = {"ingeniero", "cientifico", "piloto", "civil"}
-STORY_FALLBACK = {"block", "pier", "car", "train", "plane", "none"}
-MIN_ESCENARIOS, MIN_PLANOS = 2, 3  # por vídeo de stories
-STORY_ATMOS = {"day-sky", "sunset-warm", "night-sky", "lab-clean", "studio-dark"}  # 05/12 v2: atmósferas oficiales
-STORY_TEXTURES = {"concrete", "stone", "metal", "skin", "asphalt", "soil", "lead", "grass", "paving", "sand", "water", "none"}  # 05/12: texturas procedurales
-STORY_SURFACES = {"grid", "grass", "paving", "sand", "concrete"}
-STORY_SKIES = {"night", "day", "warm", "cold", "sunset"} | STORY_ATMOS  # `sky` (v1) sigue aceptando los nombres viejos
-SUN_OK = {"day-sky", "sunset-warm", "day", "warm", "sunset"}  # con `sun` solo cielos de día o atardecer
-# huella de cada pieza móvil en el plano XZ a escala 1: (medio largo, medio ancho, alto)
-STORY_FOOT = {"car": (0.85, 0.43, 1.0), "train": (1.6, 0.5, 1.4), "plane": (1.7, 1.7, 0.9)}
-PERSON_R, PERSON_H, CLEAR = 0.32, 1.95, 0.25  # radio y alto del muñeco cápsula, holgura mínima
-MODELS_DIR = os.path.join(ROOT, "public", "models")
-MODELS_FUENTES = os.path.join(MODELS_DIR, "_fuentes.txt")  # archivo | autor | licencia | URL (fuera de git)
-
-
-def _pos(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
-
-
-def story_model_foot(o):
-    """08/12: huella (medio largo, medio ancho, alto) de un `model` .glb a escala 1. El lado largo va en x (StoryModel.tsx
-    lo gira así). Orden: `foot` [largo, ancho, alto] → `length` (ancho ≈ 0,35 del largo) → la del `fallback` → por `height`."""
-    f = o.get("foot")
-    if isinstance(f, list) and len(f) == 3 and all(_pos(v) for v in f):
-        return f[0] / 2, f[1] / 2, f[2]
-    L = o.get("length")
-    if _pos(L):
-        h = o.get("height")
-        return L / 2, L * 0.175, h if _pos(h) else L * 0.4
-    fb = o.get("fallback", "block")
-    if fb in STORY_FOOT:
-        return STORY_FOOT[fb]
-    if fb == "block":
-        w, h, d = o.get("size") or [2, 0.6, 1]
-        return w / 2, d / 2, h
-    h = o.get("height") if _pos(o.get("height")) else 1.6
-    return max(0.3, h * 0.3), max(0.3, h * 0.3), h
-
-
-def _static_gap(p, c, hl, hw, rot):
-    """distancias (a lo largo, de lado) del punto p al rectángulo de una pieza quieta en c, girada `rot` grados en y
-    (mismo giro que three.js)"""
-    r = math.radians(rot or 0)
-    dx, dz = p[0] - c[0], p[2] - c[2]
-    lx = dx * math.cos(r) - dz * math.sin(r)
-    lz = dx * math.sin(r) + dz * math.cos(r)
-    return max(0.0, abs(lx) - hl), max(0.0, abs(lz) - hw)
-
-
-def model_fuentes():
-    """{archivo: (autor, licencia, url)} de public/models/_fuentes.txt"""
-    out = {}
-    if not os.path.exists(MODELS_FUENTES):
-        return out
-    for l in open(MODELS_FUENTES, encoding="utf-8"):
-        l = l.strip()
-        if not l or l.startswith("#"):
-            continue
-        p = [x.strip() for x in l.split("|")]
-        if len(p) >= 3 and p[0]:
-            out[p[0]] = (p[1], p[2], p[3] if len(p) > 3 else "")
-    return out
-
-
-def check_model_src(src, vdir):
-    """08/12: licencia y crédito de un .glb que existe. Devuelve (avisos, errores)."""
-    avisos, errs = [], []
-    name = src.split("/", 1)[1]
-    info = model_fuentes().get(name)
-    if not info:
-        avisos.append(f"{src} no está en public/models/_fuentes.txt: apunta archivo | autor | licencia | URL antes de publicar")
-        return avisos, errs
-    autor, lic, _url = info
-    L = re.sub(r"[\s_]+", "-", lic.strip().upper())
-    if L in ("CC0", "CC0-1.0", "PUBLIC-DOMAIN", "DOMINIO-PUBLICO"):
-        return avisos, errs
-    if not L.startswith("CC-BY") or re.search(r"-(NC|ND)\b", L):
-        errs.append(f"{src}: licencia «{lic}» no permitida (solo CC0 o CC-BY, sin NC ni ND): quita el modelo o cámbialo")
-        return avisos, errs
-    post = os.path.join(vdir, "post.md") if vdir else None
-    if not post or not os.path.exists(post):
-        avisos.append(f"{src} es {lic}: el post.md tiene que llevar el crédito «Modelo 3D: {autor} ({lic})»")
-    elif autor and autor.lower() not in open(post, encoding="utf-8").read().lower():
-        avisos.append(f"{src} es {lic} y el post.md no nombra a «{autor}»: añade «Modelo 3D: {autor} ({lic})»")
-    return avisos, errs
-
-
-def _path(o):
-    """puntos de la trayectoria de un objeto: pos y cada `move`"""
-    pts = [o.get("pos", [0, 0, 0])]
-    for k in o.get("move", []) or []:
-        if isinstance(k.get("v"), list) and len(k["v"]) == 3:
-            pts.append(k["v"])
-    return pts
-
-
-def _swept(p, a, b, hl, hw):
-    """distancias (a lo largo, de lado) del punto p a la franja que barre una pieza de medio largo hl y medio ancho hw
-    al ir de a a b (plano XZ). Quieta (a == b): se toma un círculo de radio max(hl, hw)."""
-    dx, dz = b[0] - a[0], b[2] - a[2]
-    L = math.hypot(dx, dz)
-    if L < 1e-6:
-        r = math.hypot(p[0] - a[0], p[2] - a[2]) - max(hl, hw)
-        return max(0.0, r), max(0.0, r)
-    ux, uz = dx / L, dz / L
-    s_ = (p[0] - a[0]) * ux + (p[2] - a[2]) * uz          # posición a lo largo del recorrido
-    lat = abs(-(p[0] - a[0]) * uz + (p[2] - a[2]) * ux)    # separación lateral
-    along = max(0.0, -s_ - hl, s_ - L - hl)                # cuánto queda fuera de la franja por delante o por detrás
-    return along, max(0.0, lat - hw)
-
-
-def _light(c):
-    """luminosidad 0..1 de un color #RRGGBB (los nombres accent/accent2/text cuentan como medios)"""
-    if not (isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c)):
-        return 0.5
-    r, g, b = (int(c[k:k + 2], 16) / 255 for k in (1, 3, 5))
-    return (max(r, g, b) + min(r, g, b)) / 2
-
-
-def story_collisions(e):
-    """05/12 v2: un vehículo (car, train, plane) o un bloque con `move` no puede cruzar ni quedar a menos de CLEAR de un
-    muñeco. Se mira la franja completa que barre la pieza (sin tener en cuenta el tiempo: si la franja pasa por donde está
-    el muñeco en algún momento, es choque)."""
-    out = []
-    objs = e.get("objs", [])
-    people = [(j, o) for j, o in enumerate(objs) if o.get("type") == "person"]
-    for j, o in enumerate(objs):
-        t = o.get("type")
-        if t not in STORY_FOOT and t != "model" and not (t == "block" and o.get("move")):
-            continue
-        sc = o.get("scale", 1)
-        if t == "model":
-            hl, hw, hh = (v * sc for v in story_model_foot(o))
-        elif t == "block":
-            w, h, d = (o.get("size") or [2, 0.6, 1])
-            hl, hw, hh = w / 2 * sc, d / 2 * sc, h * sc
-        else:
-            hl, hw, hh = (v * sc for v in STORY_FOOT[t])
-        pts = _path(o)
-        segs = list(zip(pts, pts[1:])) or [(pts[0], pts[0])]
-        y0, y1 = min(a[1] for a in pts), max(a[1] for a in pts) + hh
-        for pj, pe in people:
-            ps = pe.get("scale", 1)
-            r = PERSON_R * ps + CLEAR
-            for pp in _path(pe):
-                if pp[1] + PERSON_H * ps < y0 or y1 < pp[1]:
-                    continue  # a distinta altura (un avión que pasa por encima)
-                hitd = None
-                for a, b in segs:
-                    if t == "model" and len(pts) == 1:  # modelo quieto: su rectángulo girado, no un círculo
-                        along, lat = _static_gap(pp, a, hl, hw, o.get("rot", 0))
-                    else:
-                        along, lat = _swept(pp, a, b, hl, hw)
-                    if along < r and lat < r:
-                        hitd = round(max(along, lat) - PERSON_R * ps, 2)  # hueco borde a borde (negativo = se atraviesan)
-                        break
-                if hitd is not None:
-                    out.append((j, t, pj, hitd))
-                    break
-    return out
-# 06/12/2026 (usuario): ningún personaje cápsula medio cortado por los bordes del encuadre vertical. Se proyecta el
-# muñeco con la misma cámara que el kit (cam: target, dist, yaw, pitch, fov) en cada fotograma clave de cámara y de
-# movimiento, ordenados por la palabra de su `at`.
-EDGE_NDC = 0.84  # |x| en coordenadas de pantalla (-1..1): más allá, el muñeco toca el margen o los botones de YouTube
-
-
-def _word_idx(say_words, at):
-    """posición aproximada (en palabras) de un `at`: palabra del guion (con #n) o fotograma"""
-    if at is None:
-        return 0
-    if isinstance(at, (int, float)):
-        return at / 30 * 2.6
-    w, _, nth = str(at).partition("#")
-    w, n, c = _plain(w), int(nth) if nth.isdigit() else 1, 0
-    for k, t in enumerate(say_words):
-        if t == w:
-            c += 1
-            if c == n:
-                return k
-    return 0
-
-
-def _ndc_x(cam, p, aspect):
-    """x de pantalla (-1..1) del punto p y si queda delante de la cámara"""
-    yaw, pitch = math.radians(cam["yaw"]), math.radians(cam["pitch"])
-    t = cam["target"]
-    eye = [t[0] + cam["dist"] * math.sin(yaw) * math.cos(pitch), t[1] + cam["dist"] * math.sin(pitch), t[2] + cam["dist"] * math.cos(yaw) * math.cos(pitch)]
-    f = [t[k] - eye[k] for k in range(3)]
-    fl = math.sqrt(sum(v * v for v in f)) or 1
-    f = [v / fl for v in f]
-    r = [f[1] * 0 - f[2] * 1, f[2] * 0 - f[0] * 0, f[0] * 1 - f[1] * 0]  # f × up(0,1,0)
-    rl = math.sqrt(sum(v * v for v in r)) or 1
-    r = [v / rl for v in r]
-    d = [p[k] - eye[k] for k in range(3)]
-    z = sum(d[k] * f[k] for k in range(3))
-    if z <= 0.05:
-        return 0.0, False
-    tan_h = math.tan(math.radians(cam["fov"]) / 2) * aspect
-    return sum(d[k] * r[k] for k in range(3)) / (z * tan_h), True
-
-
-def _low_shot(c, eye, lift, dist_k, max_up):
-    t = [c["target"][0], c["target"][1] + lift, c["target"][2]]
-    d = c["dist"] * dist_k
-    s_ = max(-0.95, min(0.95, (eye - t[1]) / d))
-    return {**c, "target": t, "dist": d, "pitch": max(-max_up, math.degrees(math.asin(s_)))}
-
-
-def story_plano_cam(c, plano, escenario, p):
-    """misma cámara que planoCam() de src/scenes3d/storyV2.ts (cambia las dos a la vez)"""
-    c = {**c, "target": list(c["target"])}
-    if escenario == "macro":
-        c = _low_shot({**c, "fov": c["fov"] + 8}, 0.18, 0.5, 0.8, 22)
-    if plano == "general":
-        c = {**c, "dist": c["dist"] * 1.3, "pitch": c["pitch"] + 6}
-    elif plano == "detalle":
-        c = {**c, "dist": c["dist"] * 0.62, "fov": max(24, c["fov"] - 6)}
-    elif plano == "contrapicado" and escenario != "macro":
-        c = _low_shot(c, 0.45, 0.8, 0.9, 18)
-    elif plano == "travelling":
-        q = max(0.0, min(1.0, p))
-        sm = q * q * (3 - 2 * q)
-        c = {**c, "target": [c["target"][0] - 0.8 + 1.6 * sm, c["target"][1], c["target"][2]], "yaw": c["yaw"] - 14 + 28 * sm}
-    if c["target"][1] + c["dist"] * math.sin(math.radians(c["pitch"])) < 0.12:
-        c = _low_shot(c, 0.12, 0, 1, 25)
-    return c
-
-
-def story_edge_people(e, say):
-    """[(objeto, motivo)] de los muñecos que quedan cortados por un borde lateral o que nunca entran en cuadro"""
-    words = re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", _plain(say))
-    ck = e.get("cam") or [{}]
-    first = ck[0] or {}
-    base = {"target": first.get("target", [0, 1, 0]), "dist": first.get("dist", 12), "yaw": first.get("yaw", 20), "pitch": first.get("pitch", 18), "fov": first.get("fov", 38)}
-    cams = [(0, dict(base))]
-    cur = dict(base)
-    for k in sorted(ck[1:], key=lambda k: _word_idx(words, k.get("at"))):
-        cur = {**cur, **{f: k[f] for f in ("target", "dist", "yaw", "pitch", "fov") if f in k}}
-        cams.append((_word_idx(words, k.get("at")), dict(cur)))
-    # v2 (08/12): el plano y el escenario cambian la cámara; travelling se mira al principio y al final de la escena
-    nw = max(1, len(words))
-    cams = [(ti, story_plano_cam(c, e.get("plano"), e.get("escenario"), ti / nw)) for ti, c in cams]
-    if e.get("plano") == "travelling":
-        cams += [(ti + 0.001, story_plano_cam(c0, "travelling", e.get("escenario"), 1.0)) for ti, c0 in [(nw - 1, cur)]]
-    aspect = 1080 / (e.get("h") or 1920)
-    out = []
-    for j, o in enumerate(e.get("objs", [])):
-        if o.get("type") != "person":
-            continue
-        sc = o.get("scale", 1)
-        ia = _word_idx(words, o.get("at"))
-        io = _word_idx(words, o.get("out")) if o.get("out") is not None else 1e9
-        moves = sorted(((_word_idx(words, k.get("at")), k["v"]) for k in o.get("move", []) or [] if isinstance(k.get("v"), list) and len(k["v"]) == 3), key=lambda m: m[0])
-        times = sorted({ia} | {t for t, _ in cams if ia <= t < io} | {t for t, _ in moves if ia <= t < io})
-        cut, seen = None, False
-        for t in times:
-            cam = [c for ti, c in cams if ti <= t][-1]
-            pos = o.get("pos", [0, 0, 0])
-            for tm, v in moves:
-                if tm <= t:
-                    pos = v
-            R, H = PERSON_R * sc, PERSON_H * sc
-            xs = []
-            for dx in (-R, R):
-                for dz in (-R, R):
-                    for dy in (0, H):
-                        nx, front = _ndc_x(cam, [pos[0] + dx, pos[1] + dy, pos[2] + dz], aspect)
-                        if front:
-                            xs.append(nx)
-            if len(xs) < 8:
-                continue
-            lo, hi = min(xs), max(xs)
-            if lo >= -EDGE_NDC and hi <= EDGE_NDC:
-                seen = True
-            elif hi > -1 and lo < 1:  # en parte dentro y en parte fuera (o pegado al margen)
-                cut = cut or (t, lo, hi)
-        if cut:
-            t, lo, hi = cut
-            lado = "derecho" if hi > EDGE_NDC else "izquierdo"
-            out.append((j, f"queda cortado por el borde {lado} (x de pantalla {lo:.2f}..{hi:.2f}; máx. ±{EDGE_NDC})" + (f" hacia la palabra {int(t) + 1} de la locución" if t else " al empezar la escena")))
-        elif not seen:
-            out.append((j, "nunca entra entero en cuadro (fuera del cono visible de la cámara)"))
-    return out
-
-
-STORY_SFX = {"whoosh", "boom", "tick", "pop"}  # public/sfx/*.wav (sintetizados, sin derechos de terceros)
 
 
 def _plain(t):
@@ -656,7 +362,7 @@ def check_layout(g, vdir=None):
         for e in els:
             if not (850 <= e.get("y", 900) <= 1050) or e.get("h", 1000) > 1300:
                 errs.append(f"escena {i}: {e['k']} con y {e.get('y', 900)} / h {e.get('h', 1000)}: usa y 850–1050 y h ≤ 1300 (si no, tapa subtítulos o título)")
-            if not g["channel"].startswith("stories") and g.get("style") == "visual":
+            if g.get("style") == "visual":
                 mv = e.get("camMove")
                 if mv not in CAM_MOVES:
                     errs.append(f"escena {i}: {e['k']} sin \"camMove\" válido (usa {', '.join(CAM_MOVES)}): cada escena 3D lleva su movimiento de cámara")
@@ -721,131 +427,7 @@ def check_layout(g, vdir=None):
                     errs.append(f"escena {i}: spin3d \"{e.get('obj', 'dumbbell')}\" no es de este canal: usa {' o '.join(ok)}")
     # "style": "visual" (04/12/2026; 06/12/2026: 2–3 key 3D scenes, never two in a row, with varied 2D motion between),
     # characters only in the hook, the close and ONE short mid appearance (`peek` or an `actor` inside a 3D scene)
-    stories = g["channel"].startswith("stories")
-    if stories:
-        # micro-story channels (05/12/2026): the WHOLE video happens inside cel-shaded 3D (ToonStage)
-        scenes = g["scenes"]
-        if not (4 <= len(scenes) <= 6):
-            errs.append(f"stories: {len(scenes)} escenas: pon de 4 a 6 (escenas 3D largas y continuas)")
-        for i, sc in enumerate(scenes):
-            sh = sc.get("show", {})
-            els = [e for e in sh.get("els", []) if isinstance(e, dict)]
-            d3 = [e for e in els if e.get("k") in THREE_D]
-            if sh.get("type") != "motion" or len(d3) != 1:
-                errs.append(f"escena {i}: en stories cada escena es una `motion` con UN elemento 3D (story3d)")
-            for e in d3:
-                if e["k"] != "story3d" and e["k"] not in DATA3D and e.get("look") != "toon":
-                    errs.append(f"escena {i}: {e['k']} en stories necesita \"look\": \"toon\" (todo el canal es cel-shaded)")
-                if e.get("actor"):
-                    errs.append(f"escena {i}: en stories no hay mascota 2D: usa un `person` 3D dentro de story3d")
-            for e in els:
-                if e.get("k") not in THREE_D and e.get("k") not in ("title",):
-                    errs.append(f"escena {i}: {e.get('k')} no se usa en stories (solo story3d y, si hace falta, un `title`)")
-    for i, sc in enumerate(g["scenes"]):
-        for e in sc.get("show", {}).get("els", []):
-            if not (isinstance(e, dict) and e.get("k") == "story3d"):
-                continue
-            if not stories:
-                errs.append(f"escena {i}: story3d solo en los canales stories-*")
-            for j, o in enumerate(e.get("objs", [])):
-                t = o.get("type")
-                if t not in STORY_TYPES:
-                    errs.append(f"escena {i}: story3d objeto {j} \"type\": \"{t}\" no existe (usa {', '.join(sorted(STORY_TYPES))})")
-                if t == "person":
-                    if o.get("gear", "none") not in STORY_GEAR:
-                        errs.append(f"escena {i}: person \"gear\" \"{o.get('gear')}\" no existe (usa {', '.join(sorted(STORY_GEAR))})")
-                    for f in [o.get("face", "happy")] + [k.get("v") for k in o.get("faces", [])]:
-                        if f not in STORY_FACES:
-                            errs.append(f"escena {i}: person cara \"{f}\" no existe (usa {', '.join(sorted(STORY_FACES))})")
-                    for p in [o.get("pose", "idle")] + [k.get("v") for k in o.get("poses", [])]:
-                        if p not in STORY_POSES:
-                            errs.append(f"escena {i}: person pose \"{p}\" no existe (usa {', '.join(sorted(STORY_POSES))})")
-                    if o.get("rol") is not None and o.get("rol") not in STORY_ROLES:
-                        errs.append(f"escena {i}: person \"rol\" \"{o.get('rol')}\" no existe (usa {', '.join(sorted(STORY_ROLES))})")
-                if t == "model":
-                    src = o.get("src")
-                    if not (isinstance(src, str) and re.fullmatch(r"models/[\w.-]+\.glb", src)):
-                        errs.append(f"escena {i}: model (objeto {j}) necesita \"src\": \"models/<nombre>.glb\" (archivo en public/models/)")
-                    elif not os.path.exists(os.path.join(ROOT, "public", *src.split("/"))):
-                        print(f"  aviso: escena {i}: {src} no existe; se dibuja el respaldo \"{o.get('fallback', 'block')}\"")
-                    elif src not in models_seen:
-                        models_seen.add(src)
-                        avisos, merrs = check_model_src(src, vdir)
-                        for a_ in avisos:
-                            print(f"  aviso: escena {i}: {a_}")
-                        errs.extend(f"escena {i}: {m_}" for m_ in merrs)
-                    for fld in ("length", "height"):
-                        if o.get(fld) is not None and not _pos(o.get(fld)):
-                            errs.append(f"escena {i}: model (objeto {j}) \"{fld}\" tiene que ser un número > 0")
-                    ft = o.get("foot")
-                    if ft is not None and not (isinstance(ft, list) and len(ft) == 3 and all(_pos(v) for v in ft)):
-                        errs.append(f"escena {i}: model (objeto {j}) \"foot\" tiene que ser [largo, ancho, alto] en unidades > 0")
-                    if o.get("fallback", "block") not in STORY_FALLBACK:
-                        errs.append(f"escena {i}: model \"fallback\" \"{o.get('fallback')}\" no existe (usa {', '.join(sorted(STORY_FALLBACK))})")
-                if o.get("texture") is not None and o.get("texture") not in STORY_TEXTURES:
-                    errs.append(f"escena {i}: story3d objeto {j} \"texture\": \"{o.get('texture')}\" no existe (usa {', '.join(sorted(STORY_TEXTURES))})")
-                pos = o.get("pos", [0, 0, 0])
-                if not (isinstance(pos, list) and len(pos) == 3):
-                    errs.append(f"escena {i}: story3d objeto {j}: \"pos\" tiene que ser [x, y, z]")
-            say_words = set(re.findall(r"[a-z]+", _plain(sc.get("say", ""))))
-            for l in e.get("labels", []):
-                if not l.get("text") or not (isinstance(l.get("pos"), list) and len(l["pos"]) == 3):
-                    errs.append(f"escena {i}: story3d etiqueta sin \"text\" o sin \"pos\" [x, y, z]")
-                    continue
-                # 05/12: las etiquetas son cifras, unidades o conceptos clave; nunca repiten lo que ya dicen los subtítulos
-                txt = str(l["text"])
-                words = [w for w in re.findall(r"[a-z]+", _plain(txt)) if len(w) >= 3]
-                if not re.search(r"[0-9°%×=+±]", txt) and words and all(w in say_words or w + "s" in say_words or w + "es" in say_words for w in words):
-                    errs.append(f"escena {i}: etiqueta \"{txt}\" repite palabras de la locución (ya salen en los subtítulos): usa una cifra, una unidad o un concepto que no se diga")
-            if e.get("surface") is not None and e.get("surface") not in STORY_SURFACES:
-                errs.append(f"escena {i}: story3d \"surface\": \"{e.get('surface')}\" no existe (usa {', '.join(sorted(STORY_SURFACES))})")
-            if e.get("atmosphere") is not None and e.get("sky") is not None:
-                errs.append(f"escena {i}: story3d con \"atmosphere\" y \"sky\" a la vez: usa solo \"atmosphere\"")
-            field = "atmosphere" if e.get("atmosphere") is not None else "sky"
-            sky = e.get(field)
-            vals = [sky] if isinstance(sky, str) else [k.get("v") for k in sky] if isinstance(sky, list) else []
-            for v in vals:
-                if v not in (STORY_ATMOS if field == "atmosphere" else STORY_SKIES):
-                    errs.append(f"escena {i}: story3d \"{field}\" \"{v}\" no existe (usa {', '.join(sorted(STORY_ATMOS))})")
-            has_sun = any(o.get("type") == "sun" for o in e.get("objs", []))
-            # 05/12 v2: un sol solo con cielo de día o de atardecer (sin atmósfera, el kit ya pone day-sky)
-            if has_sun and vals and any(v not in SUN_OK for v in vals):
-                errs.append(f"escena {i}: story3d con `sun` y {field} {', '.join(v for v in vals if v not in SUN_OK)}: un sol va con \"day-sky\" o \"sunset-warm\"")
-            for j, why in story_edge_people(e, sc.get("say", "")):
-                errs.append(f"escena {i}: story3d person (objeto {j}) {why}: acércalo al centro (|x| ≤ 1.2 respecto al objetivo de la cámara), abre la cámara (`dist`) o quítalo (personajes cortados en los bordes)")
-            for j, t, pj, dd in story_collisions(e):
-                que = "atraviesa al" if dd <= 0 else f"pasa a {dd:.2f} del"
-                errs.append(f"escena {i}: story3d {t} (objeto {j}) {que} muñeco (objeto {pj}; hueco mínimo {CLEAR}): llévalo por otro carril o páralo antes (choque personaje-vehículo)")
-            # 05/12 (usuario): contraste. Un objeto principal claro (avión blanco, piedra o chapa pálida) no va sobre el
-            # fondo blanco de lab-clean: usa studio-dark (estudio oscuro) o una atmósfera de cielo
-            if "lab-clean" in vals:
-                for j, o in enumerate(e.get("objs", [])):
-                    t = o.get("type")
-                    size = max(o.get("size", [0])) if t == "block" else 3 if t in ("plane", "train") else 0
-                    c = o.get("color", "#E9EEF5" if t == "plane" else "#C9D2DF")
-                    if size >= 1.5 and _light(c) > 0.7:
-                        errs.append(f"escena {i}: story3d {t} (objeto {j}) claro ({c}) sobre lab-clean: falta contraste, usa \"atmosphere\": \"studio-dark\" (fondo oscuro) o una pieza más oscura")
-            for f in e.get("sfx", []):
-                if f.get("kind", "pop") not in STORY_SFX:
-                    errs.append(f"escena {i}: story3d sfx \"{f.get('kind')}\" no existe (usa {', '.join(sorted(STORY_SFX))})")
-                if f.get("vol", 0.2) > 0.35:
-                    errs.append(f"escena {i}: story3d sfx con \"vol\" > 0.35: los efectos van por debajo de la voz")
-            if not e.get("cam"):
-                errs.append(f"escena {i}: story3d sin \"cam\" (pon al menos el encuadre inicial)")
-            if e.get("escenario") not in STORY_ESCENARIOS:
-                errs.append(f"escena {i}: story3d \"escenario\" {e.get('escenario')!r}: pon uno de {', '.join(sorted(STORY_ESCENARIOS))} (v2, 08/12/2026)")
-            if e.get("plano") not in STORY_PLANOS:
-                errs.append(f"escena {i}: story3d \"plano\" {e.get('plano')!r}: pon uno de {', '.join(sorted(STORY_PLANOS))} (v2, 08/12/2026)")
-    if stories:
-        # v2 (08/12/2026): variedad real: al menos 2 escenarios y 3 tipos de plano distintos por vídeo
-        s3 = [e for sc in g["scenes"] for e in sc.get("show", {}).get("els", []) if isinstance(e, dict) and e.get("k") == "story3d"]
-        escs = {e.get("escenario") for e in s3} & STORY_ESCENARIOS
-        plns = {e.get("plano") for e in s3} & STORY_PLANOS
-        if len(escs) < MIN_ESCENARIOS:
-            errs.append(f"stories: {len(escs)} escenario(s) ({', '.join(sorted(escs)) or 'ninguno'}): combina al menos {MIN_ESCENARIOS} (exterior, interior, blueprint, macro)")
-        if len(plns) < MIN_PLANOS:
-            errs.append(f"stories: {len(plns)} tipo(s) de plano ({', '.join(sorted(plns)) or 'ninguno'}): usa al menos {MIN_PLANOS} distintos (general, detalle, contrapicado, travelling)")
-    elif g.get("style") == "visual":
+    if g.get("style") == "visual":
         scenes = g["scenes"]
         last = len(scenes) - 1
         mid_shots = [i for i, sc in enumerate(scenes) if 0 < i < last and has_character(sc.get("show", {}))]
@@ -926,7 +508,7 @@ def main():
         print(f"  [{i}] {dur / FPS:4.1f}s  {s['show']['type']:7} {s['say']}")
         cur += dur
     total = cur
-    lo, hi = ch.get("format", {}).get("seconds", [30, 40])  # stories-*: 45-55 s (05/12/2026)
+    lo, hi = ch.get("format", {}).get("seconds", [30, 40])
     print(f"TOTAL {total / FPS:.1f} s" + ("" if lo <= total / FPS <= hi else f"   <-- fuera de {lo}-{hi} s"))
 
     # 3) music (original, synthesized)
@@ -952,7 +534,32 @@ def main():
         frames = sorted(set(frames + [s["from"] + s["dur"] // 2 for s in scenes if s["show"]["type"] == "motion"]))
         sdir = os.path.join(SHORT, "out", "stills")
         shutil.rmtree(sdir, ignore_errors=True)
-        render_node(f'stills "{props_path}" "{sdir}" {",".join(map(str, frames))}')
+        metodo = isinstance(g.get("direccion"), dict)
+        if metodo:
+            # método (10/12/2026): además, hoja de contacto con un fotograma cada 0,5 s y el momento clave a 1080x1920
+            hoja = list(range(2, total - 1, FPS // 2))
+            m = g["direccion"].get("momento") or {}
+            mf = None
+            if isinstance(m.get("escena"), int) and 0 <= m["escena"] < len(scenes):
+                sc_m = scenes[m["escena"]]
+                w_, _, nth = str(m.get("at", "")).partition("#")
+                hits = [w for w in sc_m["words"] if _plain(re.sub(r"[^\w]", "", w["text"])) == _plain(w_)]
+                k = int(nth) - 1 if nth.isdigit() else 0
+                if len(hits) > k:
+                    mf = min(sc_m["from"] + sc_m["dur"] - 1, sc_m["from"] + LEAD + round(hits[k]["start"] * FPS) + 12)
+            hdir, mdir = os.path.join(SHORT, "out", "stills_hoja"), os.path.join(SHORT, "out", "stills_momento")
+            for dd in (hdir, mdir):
+                shutil.rmtree(dd, ignore_errors=True)
+            jobs = [{"mode": "stills", "props": props_path, "out": sdir, "frames": ",".join(map(str, frames))},
+                    {"mode": "stills", "props": props_path, "out": hdir, "frames": ",".join(map(str, hoja)), "scale": 0.25}]
+            if mf is not None:
+                jobs.append({"mode": "stills", "props": props_path, "out": mdir, "frames": str(mf), "scale": 1})
+            jobs_path = os.path.join(SHORT, "out", "stills_jobs.json")
+            json.dump(jobs, open(jobs_path, "w", encoding="utf-8"))
+            render_node(f'batch "{jobs_path}"')
+            os.remove(jobs_path)
+        else:
+            render_node(f'stills "{props_path}" "{sdir}" {",".join(map(str, frames))}')
         cols = 6
         rows = math.ceil(len(frames) / cols)
         sheet = os.path.join(outdir, "fotogramas.png")
@@ -968,6 +575,31 @@ def main():
         board.save(sheet)
         shutil.rmtree(sdir, ignore_errors=True)
         print(f"OK fotogramas: {sheet}")
+        if metodo:
+            from PIL import ImageDraw
+            hs = [Image.open(os.path.join(hdir, f)).convert("RGB") for f in sorted(os.listdir(hdir)) if f.endswith(".png")]
+            if hs:
+                tw2, c2 = 180, 10
+                th2 = round(hs[0].height * tw2 / hs[0].width)
+                r2 = math.ceil(len(hs) / c2)
+                hb = Image.new("RGB", (c2 * tw2 + (c2 - 1) * 4, r2 * (th2 + 22) + (r2 - 1) * 4), (0x22, 0x22, 0x22))
+                dr = ImageDraw.Draw(hb)
+                for i, im in enumerate(hs):
+                    x0, y0 = (i % c2) * (tw2 + 4), (i // c2) * (th2 + 26)
+                    hb.paste(im.resize((tw2, th2), Image.LANCZOS), (x0, y0 + 22))
+                    dr.text((x0 + 4, y0 + 4), f"{hoja[i] / FPS:.1f} s", fill=(235, 235, 235))
+                hpath = os.path.join(outdir, "hoja.png")
+                hb.save(hpath)
+                print(f"OK hoja de contacto (cada 0,5 s): {hpath}")
+            ms = [f for f in sorted(os.listdir(mdir)) if f.endswith(".png")] if os.path.isdir(mdir) else []
+            if ms:
+                mpath = os.path.join(outdir, "momento.png")
+                shutil.copy(os.path.join(mdir, ms[0]), mpath)
+                print(f"OK momento clave ({mf / FPS:.1f} s): {mpath}")
+            else:
+                print("AVISO: no se encontró la palabra del momento clave en la locución; no hay momento.png")
+            for dd in (hdir, mdir):
+                shutil.rmtree(dd, ignore_errors=True)
         return
 
     tmp = os.path.join(SHORT, "out", "_render.mp4")

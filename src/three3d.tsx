@@ -77,7 +77,7 @@ export const project = (c: CamP, w: number, h: number, p: V3): [number, number, 
 type Actor3D = {pos: V3; height?: number; at?: string | number; pose?: string; poses?: {pose?: string; at?: string | number}[]; face?: string; faces?: {face?: string; at?: string | number}[]; item?: string; flip?: boolean; kind?: string};
 const MASCOT_H = 620; // feet to top of the cap at scale 1, in px (mascot.tsx viewBox)
 
-// toon bands (shadow, mid, light); an element can ask for its own with `toonBands` (story3d: deeper shadows, 05/12)
+// toon bands (shadow, mid, light); an element can ask for its own with `toonBands`
 const GRADS = new Map<string, THREE.DataTexture>();
 const gradient = (bands: number[] = [80, 165, 255]) => {
 	const key = bands.join(',');

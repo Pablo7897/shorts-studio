@@ -6,9 +6,9 @@ usage (from the project folder):
 Reads channels/<canal>.json (the "brand" block: title, tagline, env, pose) and writes
 out/<canal>/marca/avatar.png and banner.png.
 
-Channels without mascot (stories-es / stories-en, 06/12/2026): the brand block has "scenes3d" (named story3d
-elements, same fields as in guion.json) and "art" ({avatar: <name>, panels: [<name>, ...], avatarY}). Those scenes
-are rendered first at full size with the story3d engine (frame 90) and the banner/avatar are built from them.
+Channels without mascot (06/12/2026): the brand block can have "scenes3d" (named 3D elements, same fields as in
+guion.json) and "art" ({avatar: <name>, panels: [<name>, ...], avatarY}). Those scenes are rendered first at full
+size (frame 90) and the banner/avatar are built from them.
 """
 import json, os, shutil, sys
 

@@ -12,6 +12,7 @@
 !/tools/
 !/src/
 !/channels/
+!/docs/
 
 # --- Siempre fuera, también dentro de las carpetas permitidas ---------------------------------------
 .env*
